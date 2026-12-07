@@ -1,0 +1,21 @@
+﻿node_modules/
+.next/
+.env*
+__pycache__/
+*.pyc
+# Local data & UI concept reference
+data/
+Odds Prediction App – UI Concept.pdf
+
+# Local secrets & build artifacts
+.env
+.env.*
+!.env.example
+node_modules/
+tsconfig.tsbuildinfo
+*.py[cod]
+.last_db_cleanup_utc
+_v2_preview/
+_staged_dayboard_*/
+backups/
+*.zip
