@@ -1,4 +1,9 @@
 "use client";
+import { isSrlMatch } from "@/lib/srlFilter";
+import { DAFABET_SPORT_MARKETS, normalizeDafabetMarket } from "@/lib/dafabetMarketNormalizer";
+import { LiveFeedBoard } from "@/components/LiveFeedBoard";
+import { isOverUnderMarket, filterOverUnder } from "@/lib/marketFilter";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { downloadOddsHistoryCsv, downloadSettledResultsCsv } from "@/lib/exportCsv";
 import { TerminalErrorBoundary } from "@/components/ErrorBoundary";
 import { buildLiveLineFeatures, type LiveLineFeature, type LiveRawTick } from "@/lib/liveAnalytics";
@@ -1121,21 +1126,16 @@ export default function SportsbookTerminalPage() {
   const [isInPlayCollapsed, setIsInPlayCollapsed] = useState(false);
   const [expandedLiveGroups, setExpandedLiveGroups] = useState<Record<string, boolean>>({});
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
-type SportFilter =
-  | "ALL"
-  | "FOOTBALL"
-  | "CRICKET"
-  | "TENNIS"
-  | "BASKETBALL"
-  | "TABLE_TENNIS"
-  | "ICE_HOCKEY";
+type SportFilter = "ALL" | "CRICKET" | "FOOTBALL" | "TENNIS" | "BASKETBALL" | "VOLLEYBALL" | "BADMINTON" | "TABLE_TENNIS" | "ICE_HOCKEY";
 
 const SPORT_OPTIONS: { id: SportFilter; label: string }[] = [
-  { id: "ALL", label: "All" },
-  { id: "FOOTBALL", label: "Football" },
+  { id: "ALL", label: "All Sports" },
   { id: "CRICKET", label: "Cricket" },
+  { id: "FOOTBALL", label: "Football" },
   { id: "TENNIS", label: "Tennis" },
   { id: "BASKETBALL", label: "Basketball" },
+  { id: "VOLLEYBALL", label: "VolleyBall" },
+  { id: "BADMINTON", label: "Badminton" },
   { id: "TABLE_TENNIS", label: "Table Tennis" },
   { id: "ICE_HOCKEY", label: "Ice Hockey" },
 ];
@@ -1444,6 +1444,8 @@ function detectSport(sport?: string, league?: string): SportFilter {
   if (s.includes("[ICE_HOCKEY]") || s.includes("ICE_HOCKEY") || s.includes("ICE HOCKEY") || /(NHL|KHL|SHL|LIIGA|MESTIS|EHL|EXTRALIGA|DEL|NL|ICEHOCKEY)/.test(s)) {
     return "ICE_HOCKEY";
   }
+  if (s.includes("[VOLLEYBALL]") || s.includes("VOLLEYBALL") || s.includes("VOLLEY")) return "VOLLEYBALL";
+  if (s.includes("[BADMINTON]") || s.includes("BADMINTON") || s.includes("BWF")) return "BADMINTON";
   if (s.includes("[TABLE_TENNIS]") || s.includes("TABLE_TENNIS") || s.includes("TABLE TENNIS") || /(TT CUP|SETKA CUP|LIGA PRO|WIN CUP)/.test(s)) {
     return "TABLE_TENNIS";
   }
@@ -1461,54 +1463,7 @@ function detectSport(sport?: string, league?: string): SportFilter {
 
   const [selectedSport, setSelectedSport] = useState<SportFilter>("ALL");
   const [selectedMarket, setSelectedMarket] = useState<string>("ALL");
-const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
-  ALL: [
-    { id: "MATCH_WINNER", label: "Winners" },
-    { id: "TOTALS", label: "Over / Under" },
-    { id: "POST_1ST_INN_WINNER", label: "1st Inn Winner (Cricket)" },
-  ],
-  FOOTBALL: [
-    { id: "HOME_AWAY_WIN", label: "Win Matches (1 / 2)" },
-    { id: "DRAW", label: "Draw Matches (X)" },
-    { id: "DOUBLE_CHANCE", label: "Double Chance (1X / X2 / 12)" },
-    { id: "TOTAL_GOALS", label: "Over / Under Goals" },
-    { id: "BTTS", label: "Both Teams Score" },
-    { id: "1H_TOTALS", label: "1st Half O/U" },
-  ],
-  CRICKET: [
-    { id: "POST_1ST_INN_WINNER", label: "After 1st Inn Winner" },
-    { id: "MATCH_WINNER", label: "Match Winner" },
-    { id: "POST_TOSS_TOTAL_RUNS", label: "O/U Runs (After Toss)" },
-    { id: "1ST_INN_TOTAL_RUNS", label: "1st Inn Total Runs" },
-    { id: "TOSS_WINNER", label: "Toss Winner" },
-  ],
-  TENNIS: [
-    { id: "MATCH_WINNER", label: "Match Winner" },
-    { id: "SET_WINNER", label: "Set Winner" },
-    { id: "SET_SCORE", label: "Set Scores" },
-    { id: "TOTAL_GAMES", label: "Total Games O/U" },
-    { id: "SET1_GAMES", label: "Set 1 Games O/U" },
-  ],
-  BASKETBALL: [
-    { id: "MATCH_WINNER", label: "Match Winner" },
-    { id: "TOTAL_POINTS", label: "Over / Under Score" },
-    { id: "QUARTER_WINNER", label: "Quarter Winners" },
-    { id: "QUARTER_SCORE", label: "Quarter Scores" },
-    { id: "SPREAD", label: "Point Spread" },
-    { id: "TEAM_TOTALS", label: "Team Totals" },
-  ],
-  TABLE_TENNIS: [
-    { id: "MATCH_WINNER", label: "Match Winner" },
-    { id: "MATCH_SCORE", label: "Scores" },
-    { id: "TOTAL_POINTS", label: "Total Points O/U" },
-    { id: "SET_HANDICAP", label: "Set Handicap" },
-  ],
-  ICE_HOCKEY: [
-    { id: "MATCH_WINNER", label: "Match Winner" },
-    { id: "1X2", label: "3-Way Regulation (1X2)" },
-    { id: "TOTAL_GOALS", label: "Total Goals O/U" },
-  ],
-};
+const SPORT_MARKETS: Record<string, { id: string; label: string }[]> = DAFABET_SPORT_MARKETS;
 
 function getAvailableMarketsForSport(sport: SportFilter) {
   return SPORT_MARKETS[sport] || SPORT_MARKETS.ALL;
@@ -1604,20 +1559,22 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     setLoadingData(true);
     try {
       const [
-        { data: tickRows },
-        { data: resultRows },
-        { data: gradedRows },
-        { data: liveTickRows },
-        { data: livePredRows },
+        tickRows,
+        resultRows,
+        gradedRows,
+        liveTickRows,
+        livePredRows,
       ] = await Promise.all([
-        supabase
-          .from("prematch_totals")
-          .select(
+        fetchAllRows<any>((from, to) =>
+    supabase
+      .from("prematch_totals")
+      .select(
             "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
           )
-          .eq("bookmaker", "Dafabet")
-          .order("fetched_at", { ascending: false })
-          .limit(8000),
+      .eq("bookmaker", "Dafabet")
+      .order("fetched_at", { ascending: false })
+      .range(from, to)
+  ),
         supabase
           .from("prematch_results")
           .select("match_id,home_goals,away_goals,total_goals"),
@@ -1625,37 +1582,37 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         // Falls back to the base columns if the extended select is not available.
         (async () => {
           const extended = await supabase
-            .from("graded_line_outcomes")
-            .select(
+            /* paged via fetchAllRows below */ .from("graded_line_outcomes").select(
               "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds,open_odds,closing_odds"
-            )
-            .limit(2000);
+            ).limit(50000);
           if (!extended.error) return extended;
           return await supabase
-            .from("graded_line_outcomes")
-            .select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds")
-            .limit(2000);
+            /* paged via fetchAllRows below */ .from("graded_line_outcomes").select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds").limit(50000);
         })(),
-        supabase
-          .from("live_totals_ticks")
-          .select(
+        fetchAllRows<any>((from, to) =>
+    supabase
+      .from("live_totals_ticks")
+      .select(
             "match_id,sport,home_team,away_team,commence_time,match_minute,current_home_goals,current_away_goals,bookmaker,outcome_name,point,odds,fetched_at"
           )
-          .order("fetched_at", { ascending: false })
-          .limit(1200),
-        supabase
-          .from("live_predictions")
-          .select(
+      .order("fetched_at", { ascending: false })
+      .range(from, to)
+  ),
+        fetchAllRows<any>((from, to) =>
+    supabase
+      .from("live_predictions")
+      .select(
             "match_id,point,outcome_name,predicted_win_pct,fair_odds,edge_pct,prematch_move_pct,signal_tag,updated_at"
           )
-          .order("updated_at", { ascending: false })
-          .limit(500),
+      .order("updated_at", { ascending: false })
+      .range(from, to)
+  ),
       ]);
 
-      setTicks((tickRows as RawTick[]) ?? []);
-      setResults((resultRows as RawResult[]) ?? []);
-      setGradedOutcomes((gradedRows as RawGradedOutcome[]) ?? []);
-      setLiveTicks((liveTickRows as LiveRawTick[]) ?? []);
+      setTicks(filterOverUnder((tickRows as any[]) ?? []) as RawTick[]);
+      setResults((((resultRows as any)?.data ?? resultRows) as RawResult[]) ?? []);
+      setGradedOutcomes(filterOverUnder((((gradedRows as any)?.data ?? gradedRows) as any[]) ?? []) as RawGradedOutcome[]);
+      setLiveTicks(filterOverUnder((liveTickRows as any[]) ?? []) as LiveRawTick[]);
       setLivePredictions((livePredRows as LivePredictionRow[]) ?? []);
       setNowMs(Date.now());
       await fetchLiveScores();
@@ -1897,13 +1854,15 @@ function getAvailableMarketsForSport(sport: SportFilter) {
 
   const sportMatchCounts = useMemo(() => {
     const counts: Record<SportFilter, Set<string>> = {
-      ALL: new Set<string>(),
-      FOOTBALL: new Set<string>(),
-      CRICKET: new Set<string>(),
-      TENNIS: new Set<string>(),
-      BASKETBALL: new Set<string>(),
-      TABLE_TENNIS: new Set<string>(),
-      ICE_HOCKEY: new Set<string>(),
+      ALL: new Set(),
+      CRICKET: new Set(),
+      FOOTBALL: new Set(),
+      TENNIS: new Set(),
+      BASKETBALL: new Set(),
+      VOLLEYBALL: new Set(),
+      BADMINTON: new Set(),
+      TABLE_TENNIS: new Set(),
+      ICE_HOCKEY: new Set(),
     };
     for (const line of allFeatures) {
       const sp = resolveItemSport(
@@ -3285,8 +3244,7 @@ const latestTickMs = useMemo(() => {
             </span>
             {SPORT_OPTIONS.map((sp) => {
               const isSelected = selectedSport === sp.id;
-              const count = sportMatchCounts[sp.id] ?? 0;
-              if (sp.id !== "ALL" && count === 0 && !isSelected) return null;
+              const count = (sportMatchCounts as Record<string, number>)[sp.id] ?? 0;
               return (
                 <button
                   key={sp.id}
@@ -3643,12 +3601,60 @@ const latestTickMs = useMemo(() => {
                 )}
               </div>
             );
+
+      if (activeTab === "LIVE_FEED") {
+        const allGamesForStrip =
+          allUniqueGames.length > 0
+            ? allUniqueGames
+            : buildDesktopLiveFeedModel(allFeatures, nowMs || Date.now()).games;
+        const countsBySport: Record<string, number> = {};
+        for (const g of allGamesForStrip) {
+          const spKey = String(g?.sport ?? "OTHER").toUpperCase();
+          countsBySport[spKey] = (countsBySport[spKey] ?? 0) + 1;
+        }
+        const filteredFeatures =
+          selectedSport === "ALL"
+            ? allFeatures
+            : allFeatures.filter((f: any) => String(f?.sport ?? "").toUpperCase() === selectedSport);
+        const desktopModel = buildDesktopLiveFeedModel(filteredFeatures, nowMs || Date.now());
+        return (
+          <div className="mt-2 space-y-2">
+            {renderSharedSportStrip({
+              options: SPORT_OPTIONS,
+              activeSport: selectedSport,
+              onSelectSport: (sp) => { setSelectedSport(sp as any); setInPlaySport(sp as any); },
+              countsBySport,
+            })}
+            <LiveFeedBoard
+              model={desktopModel}
+              scoresLoaded={liveScores.length}
+              patternRows={0}
+              learnedMatches={0}
+              loading={Boolean(loadingData)}
+            />
+          </div>
+        );
+      }
       return (
+        <>
+        {(() => {
+          const countsBySportInPlay: Record<string, number> = {};
+          for (const g of allUniqueGames) {
+            const spKey = String(g?.sport ?? "OTHER").toUpperCase();
+            countsBySportInPlay[spKey] = (countsBySportInPlay[spKey] ?? 0) + 1;
+          }
+          return renderSharedSportStrip({
+            options: SPORT_OPTIONS,
+            activeSport: selectedSport,
+            onSelectSport: (sp) => { setSelectedSport(sp as any); setInPlaySport(sp as any); setActiveRunningGameId(null); },
+            countsBySport: countsBySportInPlay,
+          });
+        })()}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <aside className="lg:col-span-3 rounded-xl border border-neutral-200 bg-white p-3 space-y-3 dark:border-neutral-800 dark:bg-neutral-950">
             <div className="flex items-center justify-between border-b border-neutral-200 pb-2 dark:border-neutral-800">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-900 dark:text-neutral-100">
-                {activeTab === "LIVE_FEED" ? "Live Feed" : "In-Play"}
+                In-Play
               </span>
               <span className="text-[11px] font-mono text-neutral-500">
                 {scopedInPlayGames.length}/{allUniqueGames.length}
@@ -3657,14 +3663,16 @@ const latestTickMs = useMemo(() => {
                 <div className="flex w-full flex-wrap items-center gap-1.5">
                   {(
                     [
-                      { id: "ALL", label: "ALL" },
-                      { id: "FOOTBALL", label: "Football" },
-                      { id: "CRICKET", label: "Cricket" },
-                      { id: "TENNIS", label: "Tennis" },
-                      { id: "BASKETBALL", label: "Basketball" },
-                      { id: "TABLE_TENNIS", label: "Table Tennis" },
-                      { id: "ICE_HOCKEY", label: "Ice Hockey" },
-                    ] as { id: SportFilter; label: string }[]
+  { id: "ALL", label: "All Sports" },
+  { id: "CRICKET", label: "Cricket" },
+  { id: "FOOTBALL", label: "Football" },
+  { id: "TENNIS", label: "Tennis" },
+  { id: "BASKETBALL", label: "Basketball" },
+  { id: "VOLLEYBALL", label: "VolleyBall" },
+  { id: "BADMINTON", label: "Badminton" },
+  { id: "TABLE_TENNIS", label: "Table Tennis" },
+  { id: "ICE_HOCKEY", label: "Ice Hockey" },
+] as { id: SportFilter; label: string }[]
                   ).map((opt) => {
                     const active = inPlaySport === opt.id;
                     return (
@@ -3754,15 +3762,199 @@ const latestTickMs = useMemo(() => {
             )}
           </aside>
         </div>
+      </>
       );
           })()}
 </div>
-
     </div>
-
   );
 }
 
+
+function renderSharedSportStrip(opts: {
+  options: { id: string; label: string }[];
+  activeSport: string;
+  onSelectSport: (sport: string) => void;
+  countsBySport?: Record<string, number>;
+}) {
+  const { options, activeSport, onSelectSport, countsBySport } = opts;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-1.5 pb-2">
+      {options.map((sp) => {
+        const isSelected = activeSport === sp.id;
+        const count =
+          sp.id === "ALL"
+            ? Object.values(countsBySport ?? {}).reduce((a, b) => a + b, 0)
+            : countsBySport?.[sp.id] ?? 0;
+        return (
+          <button
+            key={sp.id}
+            type="button"
+            onClick={() => onSelectSport(sp.id)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              isSelected
+                ? "bg-slate-900 text-white dark:bg-emerald-600"
+                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+            }`}
+          >
+            <span>{sp.label}</span>
+            {typeof count === "number" && (
+              <span className="font-mono text-[10px] opacity-80">({count})</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
+  const safeFeatures = Array.isArray(features) ? features.filter((f) => !isSrlMatch(f)) : [];
+  const effectiveNow = typeof nowMs === "number" && Number.isFinite(nowMs) && nowMs > 0 ? nowMs : Date.now();
+
+  const inferSport = (row: any): string => {
+    const raw = String(row?.sport ?? row?.sport_key ?? row?.sport_title ?? "").toUpperCase().trim();
+    const leagueStr = String(row?.league ?? row?.competition ?? row?.match_name ?? row?.event ?? "").toUpperCase();
+    const combined = raw + " " + leagueStr;
+    if (combined.includes("VOLLEYBALL") || combined.includes("VOLLEY")) return "VOLLEYBALL";
+    if (combined.includes("BADMINTON") || combined.includes("BWF")) return "BADMINTON";
+    if (combined.includes("TABLE_TENNIS") || combined.includes("TABLE TENNIS") || combined.includes("TT CUP") || combined.includes("SETKA")) return "TABLE_TENNIS";
+    if (combined.includes("ICE_HOCKEY") || combined.includes("ICE HOCKEY") || combined.includes("HOCKEY") || combined.includes("NHL") || combined.includes("KHL")) return "ICE_HOCKEY";
+    if (combined.includes("VOLLEYBALL") || combined.includes("VOLLEY")) return "VOLLEYBALL";
+    if (combined.includes("BASKETBALL") || combined.includes("NBA") || combined.includes("CBA") || combined.includes("WNBA")) return "BASKETBALL";
+    if (combined.includes("TENNIS") || combined.includes("ATP") || combined.includes("WTA") || combined.includes("CHALLENGER") || combined.includes("ITF")) return "TENNIS";
+    if (combined.includes("CRICKET") || combined.includes("ODI") || combined.includes("T20") || combined.includes("TEST") || combined.includes("BBL") || combined.includes("WBBL")) return "CRICKET";
+    if (combined.includes("FOOTBALL") || combined.includes("SOCCER") || combined.includes("LIGUE") || combined.includes("CUP")) return "FOOTBALL";
+    return raw || "OTHER";
+  };
+
+  const inferMatchName = (row: any, fallbackId: string): string => {
+    const home = String(row?.home_team ?? row?.homeTeam ?? row?.home ?? "").trim();
+    const away = String(row?.away_team ?? row?.awayTeam ?? row?.away ?? "").trim();
+    if (home && away) return home + " vs " + away;
+    const candidate = String(row?.match_name ?? row?.event ?? row?.match ?? "").trim();
+    if (candidate && candidate.toUpperCase() !== "VS" && !candidate.includes("undefined")) return candidate;
+    return fallbackId;
+  };
+
+  const inferScore = (row: any, isLive: boolean): string => {
+    const sc = String(row?.score ?? row?.score_text ?? row?.final_score_label ?? "").trim();
+    if (sc && sc.toUpperCase() !== "VS" && !sc.includes("undefined")) return sc;
+    const h = row?.current_home_goals ?? row?.home_goals ?? row?.homeScore;
+    const a = row?.current_away_goals ?? row?.away_goals ?? row?.awayScore;
+    if (h !== undefined && h !== null && a !== undefined && a !== null && Number.isFinite(Number(h)) && Number.isFinite(Number(a))) {
+      return String(h) + " - " + String(a);
+    }
+    return isLive ? "LIVE" : "VS";
+  };
+
+  const inferAgeSec = (row: any): number | null => {
+    const rawTs = row?.updated_at ?? row?.fetched_at ?? row?.last_tick_at ?? row?.timestamp ?? null;
+    if (rawTs === null || rawTs === undefined || rawTs === "") return null;
+    const ms = typeof rawTs === "number" ? rawTs : Date.parse(String(rawTs));
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    return Math.max(0, Math.round((effectiveNow - ms) / 1000));
+  };
+
+  const byMatch = new Map<string, any[]>();
+  for (const f of safeFeatures) {
+    const key = String(f?.match_id ?? f?.match_key ?? f?.match_name ?? f?.event ?? f?.match ?? "unknown-match");
+    const list = byMatch.get(key) ?? [];
+    list.push(f);
+    byMatch.set(key, list);
+  }
+
+  const games: any[] = [];
+  for (const [matchId, rows] of byMatch.entries()) {
+    const first = rows[0] ?? {};
+    const gradedRows = rows.filter((r) => ["WON", "LOST", "PUSH", "VOID"].includes(String(r?.grade_status ?? "").toUpperCase()));
+    const hasResult = Boolean(first?.final_score_label) || rows.some((r) => Boolean(r?.final_score_label)) || String(first?.match_status ?? "").toUpperCase().includes("FINISH");
+    const isSettled = rows.some((r) => String(r?.match_status ?? "").toUpperCase().includes("SETTLED")) || gradedRows.length > 0;
+    const isGraded = gradedRows.length > 0;
+    const isLive = !hasResult && !isSettled && Boolean(
+      first?.is_live_window ||
+      first?.is_live ||
+      String(first?.match_status ?? "").toUpperCase().includes("LIVE") ||
+      String(first?.status ?? "").toUpperCase().includes("LIVE")
+    );
+    const lane = isSettled || isGraded ? "SETTLED" : isLive ? "LIVE" : "AWAITING";
+    const tsSec = inferAgeSec(first);
+    const matchName = inferMatchName(first, matchId);
+    const sport = inferSport(first);
+    const scoreText = inferScore(first, isLive);
+
+    const markets = rows.map((r, idx) => {
+      const openOdds = typeof r?.open_odds === "number" && Number.isFinite(r.open_odds) ? r.open_odds : null;
+      const rawCurr = typeof r?.curr_odds === "number" ? r.curr_odds : typeof r?.odds === "number" ? r.odds : 1.9;
+      const currOdds = Number.isFinite(rawCurr) && rawCurr > 0 ? rawCurr : 1.9;
+      const movePct =
+        openOdds && openOdds > 0
+          ? Number((((currOdds - openOdds) / openOdds) * 100).toFixed(2))
+          : typeof r?.float_move_pct === "number" && Number.isFinite(r.float_move_pct)
+          ? Number(r.float_move_pct.toFixed(2))
+          : null;
+      const history = Array.isArray(r?.odds_history)
+        ? r.odds_history.filter((n: unknown): n is number => typeof n === "number" && Number.isFinite(n))
+        : openOdds !== null
+        ? [openOdds, currOdds]
+        : [currOdds];
+      const pointStr = r?.point !== undefined && r?.point !== null && r?.point !== "" ? " " + String(r.point) : "";
+      const outcomeStr = String(r?.outcome_name ?? r?.selection ?? r?.outcome ?? "Market").trim() + pointStr;
+      const gradeStatus = String(r?.grade_status ?? "PENDING").toUpperCase();
+      return {
+        id: String(r?.key ?? r?.id ?? (matchId + "-m-" + idx)),
+        marketName: String(r?.market_name ?? r?.market_type ?? r?.market ?? "Configured Market"),
+        outcomeName: outcomeStr.trim(),
+        odds: currOdds,
+        fromOdds: openOdds,
+        movePct,
+        history,
+        signal: String(r?.signal ?? r?.tier ?? "ACTIVE"),
+        gradeStatus,
+        matchName,
+        sport,
+      };
+    });
+
+    const stages = {
+      live: markets.filter(() => isLive),
+      preMatch: markets.filter((m) => m.fromOdds !== null || (!isLive && !isSettled)),
+      result: {
+        score: scoreText,
+        hasResult,
+      },
+      settled: markets.filter((m) => isSettled || m.gradeStatus !== "PENDING"),
+      graded: markets.filter((m) => ["WON", "LOST", "PUSH", "VOID"].includes(m.gradeStatus)),
+    };
+
+    games.push({
+      id: matchId,
+      sport,
+      league: String(first?.league ?? first?.competition ?? sport),
+      matchName,
+      homeTeam: String(first?.home_team ?? first?.homeTeam ?? ""),
+      awayTeam: String(first?.away_team ?? first?.awayTeam ?? ""),
+      scoreText,
+      clockText: String(first?.clock ?? first?.minute ?? first?.match_minute ?? (isLive ? "In-Play" : hasResult || isSettled ? "FT" : "Pre-Match")),
+      lane,
+      stages,
+      lastTickSec: tsSec,
+      markets,
+    });
+  }
+
+  return {
+    generatedAtIso: new Date(effectiveNow).toISOString(),
+    counts: {
+      LIVE: games.filter((g) => g.lane === "LIVE").length,
+      HALFTIME: games.filter((g) => g.lane === "HALFTIME").length,
+      AWAITING: games.filter((g) => g.lane === "AWAITING").length,
+      SETTLED: games.filter((g) => g.lane === "SETTLED").length,
+      ALL: games.length,
+    },
+    games,
+  };
+}
 function renderLineButton(
   line: LineFeature,
   selectedKey: string | null | undefined,

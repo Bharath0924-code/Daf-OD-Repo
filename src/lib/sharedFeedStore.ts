@@ -1,3 +1,4 @@
+import { isSrlMatch } from "./srlFilter";
 ﻿import { createClient } from "@supabase/supabase-js";
 import {
   getOddsBand,
@@ -246,7 +247,7 @@ export async function getSharedFeedSnapshot(options: {
     htHomeScore: m.ht_home_score !== null && m.ht_home_score !== undefined ? Number(m.ht_home_score) : null,
     htAwayScore: m.ht_away_score !== null && m.ht_away_score !== undefined ? Number(m.ht_away_score) : null,
     lastOddsAt: m.last_odds_at ? String(m.last_odds_at) : null,
-    markets: marketsByMatch.get(String(m.id)) ?? [],
+    markets: (marketsByMatch.get(String(m.id)) ?? []),
   }));
 
   return setCached(

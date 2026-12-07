@@ -1,3 +1,4 @@
+import { isSrlMatch } from "@/lib/srlFilter";
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { computeNoVigProb } from "@/lib/predictionEngine";
 import { ensurePreMatchBaseline, upsertPreMatchOdds } from "@/lib/preMatchOddsStore";
@@ -34,6 +35,8 @@ interface IngestMatchPayload {
   markets?: IngestMarketPayload[];
 }
 
+
+
 export async function POST(req: NextRequest) {
   const expectedSecret = process.env.INGEST_SECRET;
   if (expectedSecret) {
@@ -57,6 +60,9 @@ export async function POST(req: NextRequest) {
   let settledCount = 0;
 
   for (const item of matches) {
+    if (isSrlMatch(item)) continue;
+{
+    if (isSrlMatch(item)) continue;
     const sport = item.sport.toLowerCase();
 
     // 1. Upsert canonical match row
@@ -165,4 +171,5 @@ export async function POST(req: NextRequest) {
     processed: matches.length,
     settledMatches: settledCount,
   });
+}
 }

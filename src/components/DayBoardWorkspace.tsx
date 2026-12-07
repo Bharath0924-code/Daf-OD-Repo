@@ -1,3 +1,4 @@
+import { DAFABET_SPORT_MARKETS, canonicalDafabetSport } from "@/lib/dafabetMarketNormalizer";
 ﻿"use client";
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -37,6 +38,30 @@ interface DayBoardWorkspaceProps {
 
 const TIME_WINDOWS = ["3H", "6H", "12H", "24H"] as const;
 const ACCA_ODDS_PRESETS = [5, 10, 25, 100, 1000] as const;
+
+
+function __dedupedPrimaryMarketPicks<T extends Record<string, any>>(items: T[]): T[] {
+  const bestByMatchAndMarket = new Map<string, T>();
+  for (const item of items) {
+    const matchId = String(item.matchId ?? item.match_id ?? item.id ?? "");
+    const market = String(item.marketKey ?? item.market_key ?? item.marketType ?? item.market ?? "DEFAULT").toUpperCase();
+    const isTotal = /TOTAL|OVER_UNDER|GOALS|POINTS|RUNS|GAMES|SETS/.test(market);
+    const key = isTotal ? `${matchId}::${market}` : `${matchId}::${market}::${String(item.selection ?? item.outcomeName ?? "")}`;
+    const prev = bestByMatchAndMarket.get(key);
+    if (!prev) {
+      bestByMatchAndMarket.set(key, item);
+    } else {
+      const prevOddsDiff = Math.abs(Number(prev.odds ?? prev.liveOdds ?? 2) - 1.92);
+      const currOddsDiff = Math.abs(Number(item.odds ?? item.liveOdds ?? 2) - 1.92);
+      const prevEv = Number(prev.ev ?? prev.evPct ?? -999);
+      const currEv = Number(item.ev ?? item.evPct ?? -999);
+      if (currEv > prevEv + 0.01 || (Math.abs(currEv - prevEv) <= 0.01 && currOddsDiff < prevOddsDiff)) {
+        bestByMatchAndMarket.set(key, item);
+      }
+    }
+  }
+  return Array.from(bestByMatchAndMarket.values());
+}
 
 export function DayBoardWorkspace({ onJotToSlip, onJotBatchToSlip }: DayBoardWorkspaceProps) {
   const [selectedSport, setSelectedSport] = useState<string>("all");
