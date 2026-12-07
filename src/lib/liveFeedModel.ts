@@ -58,7 +58,7 @@ export interface SettledRow {
   markets: { label: string; odds: number; won: boolean | null }[] | null;
 }
 
-export type LiveLane = "LIVE" | "HALFTIME" | "AWAITING" | "SETTLED";
+export type LiveLane = "PRE_MATCH" | "LIVE" | "HALFTIME" | "AWAITING" | "SETTLED" | "GRADED";
 
 export interface LiveGameMarket {
   key: string;
@@ -215,7 +215,8 @@ export function buildLiveFeedModel(input: {
       .sort((a, b) => Math.abs(b.movePct ?? 0) - Math.abs(a.movePct ?? 0));
 
     let lane: LiveLane;
-    if (score?.isCompleted) lane = "AWAITING";
+    if (score?.state === "pre") lane = "PRE_MATCH";
+    else if (score?.isCompleted) lane = "AWAITING";
     else if (score?.isLive) lane = /half\s*time|^ht$|halftime/i.test(detail) ? "HALFTIME" : "LIVE";
     else if (fresh) lane = "LIVE";
     else if (ageSec !== null && ageSec <= 6 * 3600) lane = "AWAITING";
@@ -233,7 +234,7 @@ export function buildLiveFeedModel(input: {
       home: first.home_team,
       away: first.away_team,
       lane,
-      clock: score ? (score.isCompleted ? "FT" : detail || "LIVE") : fresh ? "LIVE" : "Feed dropped",
+      clock: score ? (score.state === "pre" ? (detail || "PRE") : score.isCompleted ? "FT" : detail || "LIVE") : fresh ? "LIVE" : "Feed dropped",
       minute,
       score: score ? `${score.homeScore} – ${score.awayScore}` : null,
       goals,
@@ -305,7 +306,7 @@ export function buildLiveFeedModel(input: {
       league: "",
       home: r.home_team ?? "",
       away: r.away_team ?? "",
-      lane: "SETTLED",
+      lane: r.learned ? "GRADED" : "SETTLED",
       clock: "FT",
       minute: null,
       score: r.home_goals !== null && r.away_goals !== null ? `${r.home_goals} – ${r.away_goals}` : null,
@@ -321,7 +322,7 @@ export function buildLiveFeedModel(input: {
     });
   }
 
-  const order: Record<LiveLane, number> = { LIVE: 0, HALFTIME: 1, AWAITING: 2, SETTLED: 3 };
+  const order: Record<LiveLane, number> = { PRE_MATCH: 0, LIVE: 1, HALFTIME: 2, AWAITING: 3, SETTLED: 4, GRADED: 5 };
   games.sort(
     (a, b) =>
       order[a.lane] - order[b.lane] ||
@@ -330,10 +331,12 @@ export function buildLiveFeedModel(input: {
   );
 
   const counts = {
+    PRE_MATCH: games.filter((g) => g.lane === "PRE_MATCH").length,
     LIVE: games.filter((g) => g.lane === "LIVE").length,
     HALFTIME: games.filter((g) => g.lane === "HALFTIME").length,
     AWAITING: games.filter((g) => g.lane === "AWAITING").length,
     SETTLED: games.filter((g) => g.lane === "SETTLED").length,
+    GRADED: games.filter((g) => g.lane === "GRADED").length,
     oddsOnly: games.filter((g) => (g.lane === "LIVE" || g.lane === "HALFTIME") && g.source === "ODDS_ONLY").length,
   };
   const ages = games.map((g) => g.lastOddsAgeSec).filter((v): v is number => v !== null);

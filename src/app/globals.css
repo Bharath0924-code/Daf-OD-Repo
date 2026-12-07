@@ -98,3 +98,29 @@
   color: #f8fafc !important;
   border-color: #334155 !important;
 }
+
+/* LiveFeedBoard & secondary surface dark-mode parity */
+.dq-dark .bg-neutral-100,
+.dq-dark .bg-\[\#f1f4f8\] {
+  background-color: #132033 !important;
+  color: #e2e8f0 !important;
+}
+
+.dq-dark .bg-neutral-200,
+.dq-dark .hover\:bg-neutral-200:hover {
+  background-color: #1e293b !important;
+}
+
+.dq-dark .text-neutral-800,
+.dq-dark .text-neutral-700 {
+  color: #cbd5e1 !important;
+}
+
+.dq-dark .text-neutral-600,
+.dq-dark .text-neutral-500 {
+  color: #94a3b8 !important;
+}
+
+.dq-dark .border-\[\#e5e9ef\] {
+  border-color: #1e293b !important;
+}

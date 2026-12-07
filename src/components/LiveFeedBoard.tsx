@@ -2,19 +2,24 @@ import React, { useMemo, useState } from "react";
 import type { LiveFeedModel, LiveGame, LiveGameMarket, LiveLane } from "@/lib/liveFeedModel";
 
 const LANES: { key: LiveLane; label: string }[] = [
+  { key: "PRE_MATCH", label: "Pre-Match" },
   { key: "LIVE", label: "Live now" },
   { key: "HALFTIME", label: "Half-time" },
   { key: "AWAITING", label: "Awaiting result" },
   { key: "SETTLED", label: "Settled" },
+  { key: "GRADED", label: "Graded" },
 ];
 
 const pretty = (s: string) => s.replace(/_/g, " ");
 
-function ageText(sec: number | null): string {
-  if (sec === null) return "no tick";
-  if (sec < 90) return `${sec}s`;
-  if (sec < 5400) return `${Math.round(sec / 60)}m`;
-  return `${Math.round(sec / 3600)}h`;
+function ageText(sec: number | null | undefined): string {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n < 0) return "--";
+  if (n < 60) return `${Math.floor(n)}s`;
+  const min = Math.floor(n / 60);
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  return `${hr}h`;
 }
 
 function freshness(sec: number | null): { cls: string; label: string } {
@@ -128,6 +133,7 @@ function GameRow({ game, open, onToggle }: { game: LiveGame; open: boolean; onTo
           {game.lane === "HALFTIME" && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">HALF-TIME</span>}
           {game.lane === "AWAITING" && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">AWAITING</span>}
           {game.lane === "SETTLED" && <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-bold">SETTLED</span>}
+          {game.lane === "GRADED" && <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[11px] font-bold">GRADED</span>}
           <div className="text-[11px] font-mono text-neutral-600 mt-1">{game.clock}</div>
         </div>
         <div className="w-20 shrink-0 text-xl font-mono font-extrabold tabular-nums">{game.score ?? "– : –"}</div>
@@ -161,14 +167,14 @@ function GameRow({ game, open, onToggle }: { game: LiveGame; open: boolean; onTo
         {game.lane === "AWAITING" && (
           <span className="text-[11px] font-mono text-amber-900">last odds {ageText(game.lastOddsAgeSec)} ago · waiting for the final result</span>
         )}
-        {game.lane === "SETTLED" && (
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${game.learned ? "bg-sky-100 text-sky-900" : "bg-neutral-100 text-neutral-700"}`}>
-            {game.learned ? "Learned by model" : "Not learned yet"}
-          </span>
-        )}
+        {(game.lane === "SETTLED" || game.lane === "GRADED") && (
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${game.learned ? "bg-sky-100 text-sky-900" : "bg-neutral-100 text-neutral-700"}`}>
+              {game.learned ? "Graded & learned" : "Not learned yet"}
+            </span>
+          )}
       </button>
       {open && live && <Ladder game={game} />}
-      {open && game.lane === "SETTLED" && (
+      {open && (game.lane === "SETTLED" || game.lane === "GRADED") && (
         <div className="px-4 pb-3 bg-[#f8fafc] border-t border-[#e5e9ef] flex flex-wrap gap-1.5 pt-3">
           {(game.settledMarkets ?? []).length === 0 && <span className="text-xs text-neutral-600">No stored live markets for this game.</span>}
           {(game.settledMarkets ?? []).map((m) => (
@@ -204,6 +210,16 @@ export function LiveFeedBoard({
   const [sport, setSport] = useState<string>("ALL");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [windowFilter, setWindowFilter] = useState<"ALL" | "30M" | "1H" | "2H" | "3H" | "6H" | "12H">("ALL");
+  const [refreshSec, setRefreshSec] = useState<number>(60);
+  React.useEffect(() => {
+    if (!refreshSec || refreshSec <= 0) return;
+    const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      window.dispatchEvent(new CustomEvent("ovrline:live-feed-tick"));
+    }, refreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [refreshSec]);
 
   const sportCounts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -309,11 +325,47 @@ export function LiveFeedBoard({
               type="button"
               aria-pressed={lane === l.key}
               onClick={() => { setLane(l.key); setSport("ALL"); setOpenId(null); }}
-              className={`px-3 py-2 rounded-xl text-sm font-bold cursor-pointer ${lane === l.key ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"}`}
+              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${lane === l.key ? "bg-neutral-900 text-white shadow-2xs" : "bg-neutral-100 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-200"}`}
             >
               {l.label} <span className="font-mono">{model.counts[l.key]}</span>
             </button>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 border-b border-[#e5e9ef]">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-600 mr-1">WINDOW:</span>
+            {([
+              { id: "ALL", label: "All" },
+              { id: "30M", label: "30mins" },
+              { id: "1H", label: "1hr" },
+              { id: "2H", label: "2hrs" },
+              { id: "3H", label: "3hrs" },
+              { id: "6H", label: "6hrs" },
+              { id: "12H", label: "12hrs" },
+            ] as const).map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => setWindowFilter(w.id)}
+                className={`h-6 px-2.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${windowFilter === w.id ? "bg-indigo-700 text-white" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-600 mr-1">AUTO:</span>
+            {[0, 15, 30, 60].map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setRefreshSec(s)}
+                className={`h-6 px-2 rounded-md text-[11px] font-mono font-semibold transition cursor-pointer ${refreshSec === s ? "bg-emerald-700 text-white" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
+              >
+                {s === 0 ? "OFF" : `${s}s`}
+              </button>
+            ))}
+          </div>
         </div>
         {loading && model.games.length === 0 ? (
           <div className="p-6 space-y-2">{[1, 2, 3].map((n) => <div key={n} className="h-14 rounded-xl bg-neutral-100 animate-pulse" />)}</div>
@@ -325,12 +377,16 @@ export function LiveFeedBoard({
               ? "No games are live right now. The odds feed shows fresh ticks only for games in play."
               : lane === "AWAITING"
               ? "No finished games are waiting for a result."
+              : lane === "PRE_MATCH"
+              ? "No pre-match games in this window right now."
               : lane === "SETTLED"
               ? "No settled games with stored live odds yet."
+              : lane === "GRADED"
+              ? "No graded games yet."
               : "No games at half-time."}
           </div>
         )}
-        {lane === "SETTLED" && model.counts.SETTLED > 0 && (
+        {(lane === "SETTLED" || lane === "GRADED") && (model.counts.SETTLED + model.counts.GRADED) > 0 && (
           <div className="px-4 py-2 text-[11px] text-neutral-600 border-t border-[#e5e9ef]">Winning and losing live markets are saved after the result, then added to the live learning history.</div>
         )}
       </div>

@@ -53,6 +53,33 @@ interface CacheEntry<T> {
 }
 
 const memoryCache = new Map<string, CacheEntry<unknown>>();
+const staleCache = new Map<string, CacheEntry<unknown>>();
+
+function getStaleCached<T>(key: string): T | null {
+  const hit = staleCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    staleCache.delete(key);
+    return null;
+  }
+  return hit.data as T;
+}
+
+function withTimeout<T>(promiseLike: PromiseLike<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    Promise.resolve(promiseLike).then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 function getCached<T>(key: string): T | null {
   const hit = memoryCache.get(key);
@@ -119,7 +146,32 @@ export async function getSharedFeedSnapshot(options: {
     matchQuery = matchQuery.eq("sport", sportKey);
   }
 
-  const { data: matchRows, error: matchErr } = await matchQuery;
+  let matchRows: Record<string, unknown>[] | null = null;
+  let matchErr: unknown = null;
+  try {
+    const res = await withTimeout(matchQuery, 4500, "matches query");
+    matchRows = (res.data ?? null) as Record<string, unknown>[] | null;
+    matchErr = res.error ?? null;
+  } catch (err) {
+    matchErr = err;
+  }
+  if (matchErr || !matchRows) {
+    const fallback = getStaleCached<{
+      matches: NormalizedMatchView[];
+      settledWinners: Record<string, unknown>[];
+      fetchedAt: string;
+      source: "cache" | "supabase" | "unconfigured";
+    }>(cacheKey);
+    if (fallback) {
+      return { ...fallback, source: "cache" };
+    }
+    return {
+      matches: [],
+      settledWinners: [],
+      fetchedAt: new Date().toISOString(),
+      source: "supabase",
+    };
+  }
   if (matchErr || !matchRows) {
     return {
       matches: [],
@@ -139,7 +191,12 @@ export async function getSharedFeedSnapshot(options: {
   }
 
   // 2. Parallel fetch: pre-match baseline odds, recent live ticks, calibration stats, and settled winners
-  const [preRes, liveRes, calRes, settledRes] = await Promise.all([
+  let preRes: { data?: Record<string, unknown>[] | null } = { data: [] };
+  let liveRes: { data?: Record<string, unknown>[] | null } = { data: [] };
+  let calRes: { data?: Record<string, unknown>[] | null } = { data: [] };
+  let settledRes: { data?: Record<string, unknown>[] | null } = { data: [] };
+  try {
+    const [p, l, c, s] = await withTimeout(Promise.all([
     serverSupabase.from("pre_match_odds").select("*").in("match_id", matchIds),
     serverSupabase
       .from("live_odds_ticks")
@@ -156,15 +213,30 @@ export async function getSharedFeedSnapshot(options: {
           .order("settled_at", { ascending: false })
           .limit(200)
       : Promise.resolve({ data: [] }),
-  ]);
+    ]), 4500, "feed child queries");
+    preRes = p as { data?: Record<string, unknown>[] | null };
+    liveRes = l as { data?: Record<string, unknown>[] | null };
+    calRes = c as { data?: Record<string, unknown>[] | null };
+    settledRes = s as { data?: Record<string, unknown>[] | null };
+  } catch {
+    const fallback = getStaleCached<{
+      matches: NormalizedMatchView[];
+      settledWinners: Record<string, unknown>[];
+      fetchedAt: string;
+      source: "cache" | "supabase" | "unconfigured";
+    }>(cacheKey);
+    if (fallback) {
+      return { ...fallback, source: "cache" };
+    }
+  }
 
   const preMap = new Map<string, { closing_odds: number }>();
   for (const row of preRes.data ?? []) {
-    preMap.set(`${row.match_id}|${row.market_key}|${row.selection}|${row.line ?? ""}`, row);
+    preMap.set(`${row.match_id}|${row.market_key}|${row.selection}|${row.line ?? ""}`, { closing_odds: Number((row as { closing_odds?: unknown }).closing_odds ?? 0) });
   }
 
   const calMap = new Map<string, MarketCalibrationRow>();
-  for (const row of (calRes.data ?? []) as MarketCalibrationRow[]) {
+  for (const row of (calRes.data ?? []) as unknown as MarketCalibrationRow[]) {
     calMap.set(`${row.sport}|${row.market_key}|${row.selection}|${row.odds_band}`, row);
   }
 
