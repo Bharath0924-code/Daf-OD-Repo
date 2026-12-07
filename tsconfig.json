@@ -37,6 +37,7 @@
     "**/*.mts"
   ],
   "exclude": [
+    "_backup_before_normalizer_*",
     "node_modules",
     "backups",
     "**/*.updated.tsx",

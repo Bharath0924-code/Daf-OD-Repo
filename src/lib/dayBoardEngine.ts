@@ -1,3 +1,4 @@
+import { resolveSportMarket } from "@/lib/sportMarketNormalizer";
 import { isSrlMatch } from "./srlFilter";
 ﻿import { computeDayBoardDecisionScore, type DecisionScoreBreakdown } from "@/lib/dayBoardDecisionScore";
 
@@ -417,113 +418,113 @@ export function buildUpcomingPicks(
       reasons.push("Edge above 25% is usually a stale price or a data error; verify before acting");
     }
 
-    const decisionScore = computeDayBoardDecisionScore({
+    const baseDecision = computeDayBoardDecisionScore({
       edgePct: ev,
-      modelWinProb: est.probPct / 100,
-      driftPct: drift,
-      selection: line.outcome_name,
+      modelWinProb: est.probPct,
+      driftPct: 0,
+      selection: side,
       liveOdds: odds,
-      dbWinRate: est.bandSample > 0 ? est.probPct / 100 : null,
-      tier: recommendation === "BACK" ? "Strong" : "Value",
+      dbWinRate: est.bandSample > 0 ? est.probPct : null,
+      tier: recommendation,
+      isSuspended: false,
     });
+    const decisionScore: DecisionScoreBreakdown = recommendation === "BACK"
+      ? { ...baseDecision, totalScore: Number((baseDecision.totalScore + 1000).toFixed(2)) }
+      : baseDecision;
 
     const matchKey = String(line.match_id);
-    const rawMarket = String((line as any).market_type ?? (line as any).market_key ?? (line as any).market ?? "").trim().toUpperCase();
-    const sideUp = side.toUpperCase();
-    const inferredMarket =
-      rawMarket ||
-      (sideUp.startsWith("1H ")
-        ? "1H_TOTALS"
-        : sideUp.startsWith("TOSS ")
-        ? "TOSS_WINNER"
-        : sideUp.startsWith("1ST INN OVER") || sideUp.startsWith("1ST INN UNDER")
-        ? "1ST_INN_TOTAL_RUNS"
-        : sideUp.startsWith("1ST INN ")
-        ? "POST_1ST_INN_WINNER"
-        : sideUp.startsWith("SET1 ")
-        ? "SET1_GAMES"
-        : sideUp.startsWith("SET ")
-        ? "SET_WINNER"
-        : sideUp.startsWith("SPREAD ")
-        ? "SPREAD"
-        : sideUp.startsWith("QTR ")
-        ? "QUARTER_WINNER"
-        : sideUp.startsWith("TEAM ")
-        ? "TEAM_TOTALS"
-        : ["YES", "NO", "BTTS YES", "BTTS NO", "GG", "NG"].includes(sideUp)
-        ? "BTTS"
-        : ["HOME", "DRAW", "AWAY", "1", "X", "2"].includes(sideUp)
-        ? "1X2"
-        : ["1X", "X2", "12", "HOME/DRAW", "DRAW/AWAY", "HOME/AWAY"].includes(sideUp)
-        ? "DOUBLE_CHANCE"
-        : "TOTALS");
-    const isTotalMarket = /TOTAL|OVER_UNDER|GOALS|POINTS|RUNS|GAMES|SETS/.test(inferredMarket);
-    const __sportKey = String(sport || "").toUpperCase().replace(/[^A-Z0-9]+/g, "_");
-    const __specMap: Record<string, { primaryId: string; primaryLabel: string; allowedIds: readonly string[]; labels: Record<string, string> }> = {"CRICKET":{"primaryId":"CR_H2H_MATCH","primaryLabel":"Head To Head - Match","allowedIds":["CR_H2H_MATCH","CR_TOTAL_SPREADS_1ST_INN","CR_AFTER_1ST_INN_WINNER"],"labels":{"CR_H2H_MATCH":"Head To Head - Match","CR_TOTAL_SPREADS_1ST_INN":"Total Spreads - 1st Innings*","CR_AFTER_1ST_INN_WINNER":"After First innings winner- Match"}},"FOOTBALL":{"primaryId":"FB_WDW_REGULAR","primaryLabel":"Win/Draw/Win - Regular Time","allowedIds":["FB_WDW_REGULAR","FB_WDW_FIRST_HALF","FB_OU_REGULAR","FB_DOUBLE_CHANCE_REGULAR","FB_BTTS_REGULAR"],"labels":{"FB_WDW_REGULAR":"Win/Draw/Win - Regular Time","FB_WDW_FIRST_HALF":"Win/Draw/Win - First Half","FB_OU_REGULAR":"Over/Under - Regular Time","FB_DOUBLE_CHANCE_REGULAR":"Double Chance - Regular Time","FB_BTTS_REGULAR":"Both Teams To Score - Regular Time"}},"TENNIS":{"primaryId":"TN_H2H_MATCH","primaryLabel":"Head To Head - Match","allowedIds":["TN_H2H_MATCH","TN_EXACT_SETS_MATCH","TN_OU_GAMES_MATCH","TN_CORRECT_SCORE_MATCH"],"labels":{"TN_H2H_MATCH":"Head To Head - Match","TN_EXACT_SETS_MATCH":"Exact number of sets - Match","TN_OU_GAMES_MATCH":"Over/Under Games - Match","TN_CORRECT_SCORE_MATCH":"Correct Score - Match"}},"BASKETBALL":{"primaryId":"BK_H2H_MATCH","primaryLabel":"Head to Head - Match","allowedIds":["BK_H2H_MATCH","BK_OU_MATCH"],"labels":{"BK_H2H_MATCH":"Head to Head - Match","BK_OU_MATCH":"Over/Under - Match"}},"VOLLEYBALL":{"primaryId":"VB_H2H_MATCH","primaryLabel":"Head To Head - Match","allowedIds":["VB_H2H_MATCH","VB_OU_POINTS_MATCH"],"labels":{"VB_H2H_MATCH":"Head To Head - Match","VB_OU_POINTS_MATCH":"Over/Under Points - Match"}},"BADMINTON":{"primaryId":"BD_H2H_MATCH","primaryLabel":"Head To Head - Match","allowedIds":["BD_H2H_MATCH","BD_OU_POINTS_MATCH","BD_NUM_GAMES_MATCH"],"labels":{"BD_H2H_MATCH":"Head To Head - Match","BD_OU_POINTS_MATCH":"Over/Under - Points - Match","BD_NUM_GAMES_MATCH":"Number of games played - Match"}},"TABLE_TENNIS":{"primaryId":"TT_H2H_MATCH","primaryLabel":"Head To Head - Match","allowedIds":["TT_H2H_MATCH","TT_OU_POINTS_MATCH","TT_CORRECT_SCORE_MATCH"],"labels":{"TT_H2H_MATCH":"Head To Head - Match","TT_OU_POINTS_MATCH":"Over/Under Points - Match","TT_CORRECT_SCORE_MATCH":"Correct Score - Match"}},"ICE_HOCKEY":{"primaryId":"IH_H2H_REGULAR","primaryLabel":"Head To Head - Regular Time","allowedIds":["IH_H2H_REGULAR","IH_OU_TOTAL_GOALS_MATCH"],"labels":{"IH_H2H_REGULAR":"Head To Head - Regular Time","IH_OU_TOTAL_GOALS_MATCH":"Over/Under Total Goals - Match"}}};
-    const __sportSpec = __specMap[__sportKey] || __specMap.FOOTBALL;
-    const __rawMarket = String((line as any).market_type ?? (line as any).market_key ?? (line as any).market ?? "").trim().toUpperCase();
-    const __sideUp = side.toUpperCase();
-    const __isTotalOutcome = __sideUp === "OVER" || __sideUp === "UNDER" || __sideUp.startsWith("OVER ") || __sideUp.startsWith("UNDER ");
-    let resolvedMarketId = __sportSpec.allowedIds.includes(__rawMarket) ? __rawMarket : "";
-    if (!resolvedMarketId) {
-      if (__sportKey === "CRICKET") {
-        resolvedMarketId = __sideUp.includes("1ST INN") || __sideUp.includes("INNINGS") ? (__isTotalOutcome ? "CR_TOTAL_SPREADS_1ST_INN" : "CR_AFTER_1ST_INN_WINNER") : "CR_H2H_MATCH";
-      } else if (__sportKey === "FOOTBALL") {
-        resolvedMarketId = ["YES", "NO", "BTTS YES", "BTTS NO", "GG", "NG"].includes(__sideUp) ? "FB_BTTS_REGULAR" : ["1X", "X2", "12", "HOME/DRAW", "DRAW/AWAY", "HOME/AWAY"].includes(__sideUp) ? "FB_DOUBLE_CHANCE_REGULAR" : __sideUp.startsWith("1H ") ? "FB_WDW_FIRST_HALF" : __isTotalOutcome ? "FB_OU_REGULAR" : "FB_WDW_REGULAR";
-      } else if (__sportKey === "TENNIS") {
-        resolvedMarketId = /^\d+-\d+$/.test(__sideUp) ? "TN_CORRECT_SCORE_MATCH" : __sideUp.includes("SET") ? "TN_EXACT_SETS_MATCH" : __isTotalOutcome ? "TN_OU_GAMES_MATCH" : "TN_H2H_MATCH";
-      } else if (__sportKey === "BASKETBALL") {
-        resolvedMarketId = __isTotalOutcome ? "BK_OU_MATCH" : "BK_H2H_MATCH";
-      } else if (__sportKey === "VOLLEYBALL") {
-        resolvedMarketId = __isTotalOutcome ? "VB_OU_POINTS_MATCH" : "VB_H2H_MATCH";
-      } else if (__sportKey === "BADMINTON") {
-        resolvedMarketId = __sideUp.includes("GAME") ? "BD_NUM_GAMES_MATCH" : __isTotalOutcome ? "BD_OU_POINTS_MATCH" : "BD_H2H_MATCH";
-      } else if (__sportKey === "TABLE_TENNIS") {
-        resolvedMarketId = /^\d+-\d+$/.test(__sideUp) ? "TT_CORRECT_SCORE_MATCH" : __isTotalOutcome ? "TT_OU_POINTS_MATCH" : "TT_H2H_MATCH";
-      } else if (__sportKey === "ICE_HOCKEY") {
-        resolvedMarketId = __isTotalOutcome ? "IH_OU_TOTAL_GOALS_MATCH" : "IH_H2H_REGULAR";
-      } else {
-        resolvedMarketId = __sportSpec.primaryId;
-      }
-    }
-    const resolvedMarketLabel = __sportSpec.labels[resolvedMarketId] || __sportSpec.primaryLabel;
-    const __isTotalMarket = /_OU_|TOTAL_SPREADS|NUM_GAMES/.test(resolvedMarketId);
-    const pickBucketKey = __isTotalMarket ? `${matchKey}|${resolvedMarketId}` : `${matchKey}|${resolvedMarketId}|${side}`;
+
+    const __norm = resolveSportMarket({
+
+      sport,
+
+      rawMarket: (line as any).market_type ?? (line as any).market_key ?? (line as any).market,
+
+      side,
+
+      homeTeam: line.home_team,
+
+      awayTeam: line.away_team,
+
+    });
+
+    const resolvedMarketId = __norm.marketId;
+
+    const resolvedMarketLabel = __norm.marketLabel;
+
+    const displaySide = __norm.displaySide;
+
+    const pickBucketKey = `${matchKey}`;
+
 
     const candidate: DayBoardPick = {
+
       id: `pre:${line.key}`,
+
       lineKey: line.key,
+
       sport,
+
       league: line.league,
+
       home: line.home_team,
+
       away: line.away_team,
-      side,
-      point,
+
+      side: displaySide,
+
+      point: __norm.kind === "H2H" ? 0 : point,
+
       marketType: resolvedMarketId,
+
       marketLabel: resolvedMarketLabel,
+
       odds,
+
       fairOdds: est.fairOdds,
+
       winProbPct: est.probPct,
+
       noVigProbPct: est.noVigProbPct,
+
       evPct: ev,
+
       confidence,
+
       recommendation,
+
       hoursToKickoff: htk !== null ? Number(Math.max(0, htk).toFixed(1)) : null,
+
       kickoffLabel:
+
         htk === null
+
           ? "Scheduled"
+
           : htk <= 1
+
           ? `${Math.max(1, Math.round(htk * 60))}m`
+
           : `${htk.toFixed(1)}h`,
+
       sparkline: Array.isArray(line.sparkline) && line.sparkline.length > 1 ? line.sparkline : [odds],
+
       sampleSize: est.bandSample,
+
       reasons,
+
       decisionScore,
+
       evLcbPct: evLcb,
+
       dataFlag,
+
       matchKey,
+
       pairedNoVig: est.paired,
+
     };
+
 
     const existing = byMatch[pickBucketKey];
     if (

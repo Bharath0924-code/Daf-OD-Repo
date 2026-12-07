@@ -339,7 +339,7 @@ function UpcomingPickCard({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[11px] font-mono text-neutral-700 tabular-nums">
           <span>
-            Model <b>{pick.winProbPct}%</b> · Market <b>{pick.noVigProbPct}%</b>
+            Win Prob <b>{pick.winProbPct}%</b> · Win Chances <b>{pick.sampleSize > 0 ? `${pick.winProbPct}% (${pick.sampleSize}h)` : `${pick.noVigProbPct}%`}</b>
           </span>
           <span className={gapPts > 10 ? "text-rose-700 font-bold" : "text-neutral-700"}>
             gap {gapPts >= 0 ? "+" : ""}
@@ -473,7 +473,7 @@ export function DayBoard({
   const [mode, setMode] = useState<BoardMode>("UPCOMING");
   const [windowHours, setWindowHours] = useState<BoardWindowHours>(12);
   const [minConfidence, setMinConfidence] = useState<number>(0);
-  const [showWatch, setShowWatch] = useState<boolean>(true);
+  const [showWatch, setShowWatch] = useState<boolean>(false);
   const [sortKey, setSortKey] = useState<SortKey>("CONF");
   const [frozenSummary, setFrozenSummary] = useState<{
     totalFrozen: number;
@@ -505,7 +505,8 @@ export function DayBoard({
     const filtered = sportFilteredPre.filter((p) => {
       if ((p.hoursToKickoff ?? 0) > windowHours) return false;
       if (p.confidence < minConfidence) return false;
-      if (!showWatch && p.recommendation !== "BACK") return false;
+      const hasHistoricalBacking = p.sampleSize >= 5 && p.dataFlag !== "THIN";
+      if (!showWatch && !hasHistoricalBacking && p.recommendation !== "BACK") return false;
       return true;
     });
     const sorted = [...filtered];
@@ -677,7 +678,7 @@ export function DayBoard({
                     onChange={(e) => setShowWatch(e.target.checked)}
                     className="accent-neutral-900"
                   />
-                  <span>Include Watch</span>
+                  <span>Include Unmatched</span>
                 </label>
                 <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#cbd5e1]">
                   <span className="text-neutral-600">Sort</span>
@@ -741,8 +742,11 @@ export function DayBoard({
             </div>
           ) : (
             <div className="rounded-xl bg-white border border-[#cbd5e1] p-6 text-center space-y-2">
-              <p className="text-xs font-semibold text-neutral-800">
-                No upcoming picks in the Next {windowHours}H window with current filters.
+              <p className="text-xs font-bold text-neutral-900">
+                No pre-match or in-play fixtures matched stored winning odds in the Next {windowHours}H window yet.
+              </p>
+              <p className="text-[11px] font-mono text-neutral-600">
+                Pipeline active: Live Feed &amp; In-Play stream into Results &amp; Settled ({health.settledRows} settled rows) — predictions appear automatically on winning-odds match.
               </p>
               {nextBestWindow && (
                 <button

@@ -92,8 +92,18 @@ function getCached<T>(key: string): T | null {
 }
 
 function setCached<T>(key: string, data: T, ttlMs: number): T {
-  memoryCache.set(key, { data, expiresAt: Date.now() + ttlMs });
+  const entry = { data, expiresAt: Date.now() + ttlMs };
+  memoryCache.set(key, entry);
+  staleCache.set(key, { data, expiresAt: Date.now() + 5 * 60 * 1000 });
   return data;
+}
+
+function isPureInPlayStatus(row: Record<string, unknown>): boolean {
+  const status = String(row.status ?? "").trim().toUpperCase();
+  const isFinished = Boolean(row.is_completed) || ["FT", "AET", "PEN", "VOID", "FINISHED", "ENDED", "POST"].includes(status);
+  if (isFinished) return false;
+  if (["NS", "PRE", "SCHEDULED", "UPCOMING", "NOT_STARTED"].includes(status)) return false;
+  return status === "LIVE" || status === "HT" || status === "IN_PLAY" || status.startsWith("H1") || status.startsWith("H2") || status.startsWith("Q") || status.startsWith("SET");
 }
 
 export async function getSharedFeedSnapshot(options: {
@@ -137,7 +147,7 @@ export async function getSharedFeedSnapshot(options: {
     .limit(250);
 
   if (options.mode === "in-play") {
-    matchQuery = matchQuery.in("status", ["LIVE", "HT"]);
+    matchQuery = matchQuery.in("status", ["LIVE", "HT", "IN_PLAY"]);
   } else {
     matchQuery = matchQuery.in("status", ["NS", "LIVE", "HT", "FT"]);
   }
@@ -149,13 +159,14 @@ export async function getSharedFeedSnapshot(options: {
   let matchRows: Record<string, unknown>[] | null = null;
   let matchErr: unknown = null;
   try {
-    const res = await withTimeout(matchQuery, 4500, "matches query");
+    const res = await withTimeout(matchQuery, 1800, "matches query");
     matchRows = (res.data ?? null) as Record<string, unknown>[] | null;
     matchErr = res.error ?? null;
   } catch (err) {
     matchErr = err;
   }
   if (matchErr || !matchRows) {
+    if (matchErr) console.warn("[sharedFeedStore] matches query issue:", (matchErr as Error).message ?? matchErr);
     const fallback = getStaleCached<{
       matches: NormalizedMatchView[];
       settledWinners: Record<string, unknown>[];
@@ -181,7 +192,9 @@ export async function getSharedFeedSnapshot(options: {
     };
   }
 
-  const matchIds = matchRows.map((m) => m.id);
+  const filteredMatchRows =
+    options.mode === "in-play" ? matchRows.filter((m) => isPureInPlayStatus(m)) : matchRows;
+  const matchIds = filteredMatchRows.map((m) => m.id);
   if (matchIds.length === 0) {
     return setCached(
       cacheKey,
@@ -213,7 +226,7 @@ export async function getSharedFeedSnapshot(options: {
           .order("settled_at", { ascending: false })
           .limit(200)
       : Promise.resolve({ data: [] }),
-    ]), 4500, "feed child queries");
+    ]), 1800, "feed child queries");
     preRes = p as { data?: Record<string, unknown>[] | null };
     liveRes = l as { data?: Record<string, unknown>[] | null };
     calRes = c as { data?: Record<string, unknown>[] | null };
@@ -304,7 +317,7 @@ export async function getSharedFeedSnapshot(options: {
     marketsByMatch.set(matchId, list);
   }
 
-  const normalizedMatches: NormalizedMatchView[] = matchRows.map((m) => ({
+  const normalizedMatches: NormalizedMatchView[] = filteredMatchRows.map((m) => ({
     id: String(m.id),
     sport: String(m.sport),
     league: String(m.league),

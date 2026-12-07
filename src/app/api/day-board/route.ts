@@ -3,6 +3,7 @@ import { buildTargetAccumulator } from "@/lib/accumulatorEngine";
 import { getSharedFeedSnapshot, serverSupabase } from "@/lib/sharedFeedStore";
 import { freezeDayBoardPicks, gradeFrozenDayBoardPicks } from "@/lib/dayBoardFrozenLedger";
 import { runWalkForwardBacktest } from "@/lib/dayBoardBaselineModel";
+import { dispatchTelegramSignal } from "@/lib/telegramNotifier";
 
 export interface TickerNotification {
   id: string;
@@ -38,12 +39,23 @@ export async function GET(req: NextRequest) {
     return kickoffMs <= maxKickoffMs;
   });
 
-  // 2. Extract high-accuracy predictions (Strong / Value + positive edge) sorted by confidence
-  const accuratePicks = windowedMatches
-    .flatMap((m) =>
-      m.markets
-        .filter((mkt) => !mkt.isSuspended && mkt.prediction && mkt.prediction!.edgePct > 0 && mkt.prediction!.tier !== "Avoid")
-        .map((mkt) => ({
+  // 2. Extract matched predictions (at most 1 highest-conviction pick per matchId)
+  const allCandidates = windowedMatches.flatMap((m) =>
+    m.markets
+      .filter((mkt) => !mkt.isSuspended && mkt.prediction && mkt.prediction!.edgePct > 0 && mkt.prediction!.tier !== "Avoid")
+      .map((mkt) => {
+        const modelProbPct = Number((mkt.prediction!.modelWinProb * 100).toFixed(1));
+        const dbRate = mkt.prediction!.dbHistoricalWinRate;
+        const winningChancesPct =
+          dbRate !== null && Number.isFinite(dbRate)
+            ? Number(dbRate.toFixed(1))
+            : Number(Math.min(95, Math.max(50, modelProbPct * 0.7 + (50 + mkt.prediction!.edgePct * 1.4) * 0.3)).toFixed(1));
+        const score =
+          (dbRate !== null && Number.isFinite(dbRate) ? 30 : 0) +
+          (mkt.prediction!.tier === "Strong" ? 20 : 0) +
+          mkt.prediction!.edgePct * 2 +
+          winningChancesPct * 0.25;
+        return {
           matchId: m.id,
           sport: m.sport,
           league: m.league,
@@ -58,19 +70,30 @@ export async function GET(req: NextRequest) {
           preMatchOdds: mkt.preMatchOdds,
           liveOdds: mkt.liveOdds,
           driftPct: mkt.driftPct,
-          dbWinRate: mkt.prediction!.dbHistoricalWinRate,
+          dbWinRate: dbRate,
           modelWinProb: mkt.prediction!.modelWinProb,
+          winningProbPct: modelProbPct,
+          winningChancesPct,
           winningRatio: mkt.prediction!.winningRatio,
           edgePct: mkt.prediction!.edgePct,
           tier: mkt.prediction!.tier,
           signalReason: mkt.prediction!.signalReason,
-        }))
-    )
-    .sort((a, b) => {
-      const scoreA = (a.tier === "Strong" ? 20 : 0) + a.edgePct * 2 + a.modelWinProb * 30;
-      const scoreB = (b.tier === "Strong" ? 20 : 0) + b.edgePct * 2 + b.modelWinProb * 30;
-      return scoreB - scoreA;
-    });
+          __score: score,
+        };
+      })
+  );
+
+  const bestByMatch = new Map<string, (typeof allCandidates)[number]>();
+  for (const c of allCandidates) {
+    const prev = bestByMatch.get(c.matchId);
+    if (!prev || c.__score > prev.__score) {
+      bestByMatch.set(c.matchId, c);
+    }
+  }
+
+  const accuratePicks = Array.from(bestByMatch.values())
+    .sort((a, b) => b.__score - a.__score)
+    .map(({ __score: _ignored, ...rest }) => rest);
 
   // 3. Build Pre-Match Target Accumulator across active sport/window
   const preMatchAcca = buildTargetAccumulator({

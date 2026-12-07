@@ -1,5 +1,6 @@
+"use client";
+
 import { DAFABET_SPORT_MARKETS, canonicalDafabetSport } from "@/lib/dafabetMarketNormalizer";
-﻿"use client";
 
 import React, { useCallback, useEffect, useState } from "react";
 import type { BuiltAccumulator } from "@/lib/accumulatorEngine";
@@ -25,6 +26,8 @@ interface DayBoardPick {
   driftPct: number;
   dbWinRate: number | null;
   modelWinProb: number;
+  winningProbPct?: number;
+  winningChancesPct?: number;
   winningRatio: number;
   edgePct: number;
   tier: "Strong" | "Value" | "Hold" | "Avoid";
@@ -92,6 +95,7 @@ export function DayBoardWorkspace({ onJotToSlip, onJotBatchToSlip }: DayBoardWor
       setPreMatchAcca(data.preMatchAcca ?? null);
       setCalibrationStats(data.calibrationStats ?? []);
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
   }, [selectedSport, selectedWindow, targetOdds]);

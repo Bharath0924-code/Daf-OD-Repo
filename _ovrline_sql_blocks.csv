@@ -1,0 +1,39 @@
+﻿"id (text, Primary Key, required)"
+
+"sport (text, required)"
+
+"league (text, required)"
+
+"country (text, nullable)"
+
+"home_team (text, required)"
+
+"away_team (text, required)"
+
+"kickoff_at (timestamptz, required)"
+
+"status (text, default 'NS')"
+
+"match_clock (text, nullable)"
+
+"home_score (int4, default 0)"
+
+"away_score (int4, default 0)"
+
+"ht_home_score (int4, nullable)"
+
+"ht_away_score (int4, nullable)"
+
+"dafabet_event_id (text, nullable)"
+
+"sofascore_event_id (text, nullable)"
+
+"espn_event_id (text, nullable)"
+
+"is_completed (bool, default false)"
+
+"last_odds_at (timestamptz, nullable)"
+
+"last_score_at (timestamptz, nullable)"
+
+"updated_at (timestamptz, default now())"
