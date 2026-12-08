@@ -126,7 +126,8 @@ export default function PredictionsPage() {
       "table_tennis",
       "volleyball",
       "badminton",
-      "ice_hockey",`r`n      "esports",
+      "ice_hockey",
+      "esports",
     ];
     const counts: Record<string, number> = {};
     for (const s of baseSports) {
