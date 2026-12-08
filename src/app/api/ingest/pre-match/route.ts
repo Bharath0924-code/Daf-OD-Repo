@@ -19,3 +19,7 @@ export async function POST(req: NextRequest) {
   const upserted = await upsertPreMatchOdds(items);
   return NextResponse.json({ ok: true, upserted });
 }
+
+export async function GET(req: any) {
+  return POST(req);
+}
