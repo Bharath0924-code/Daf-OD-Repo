@@ -507,12 +507,7 @@ def collect_multi_sport():
             if "[LIVE]" in r["sport"]
         ]
         if live_ticks:
-            try:
-                supabase.table("live_totals_ticks").upsert(
-                    live_ticks, on_conflict="match_id,bookmaker,outcome_name,point,fetched_at", ignore_duplicates=True
-                ).execute()
-            except Exception:
-                supabase.table("live_totals_ticks").insert(live_ticks).execute()
+            supabase.table("live_totals_ticks").insert(live_ticks).execute()
             print(f"Synced {len(live_ticks)} live UI-sport ticks into live_totals_ticks.")
 
 
