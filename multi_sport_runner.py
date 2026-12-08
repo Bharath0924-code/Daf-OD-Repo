@@ -507,7 +507,10 @@ def collect_multi_sport():
             if "[LIVE]" in r["sport"]
         ]
         if live_ticks:
-            supabase.table("live_totals_ticks").insert(live_ticks).execute()
+            try:
+                supabase.table("live_totals_ticks").insert(live_ticks).execute()
+            except Exception as tick_err:
+                print(f"[WARN] live_totals_ticks insert skipped: {tick_err}")
             print(f"Synced {len(live_ticks)} live UI-sport ticks into live_totals_ticks.")
 
 
