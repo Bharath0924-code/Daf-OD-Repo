@@ -19,3 +19,4 @@ _v2_preview/
 _staged_dayboard_*/
 backups/
 *.zip
+.vercel

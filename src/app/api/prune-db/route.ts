@@ -1,5 +1,5 @@
 ﻿import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient , SupabaseClient } from "@supabase/supabase-js";
 
 export async function POST() {
   try {
@@ -15,7 +15,10 @@ export async function POST() {
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const _sbUrl = supabaseUrl;
+const _sbKey = supabaseKey;
+const supabase: SupabaseClient<any> | null =
+  _sbUrl && _sbKey ? createClient(_sbUrl, _sbKey) : null;
     const cutoffIso = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
 
     const targets: Array<{ table: string; column: string }> = [
@@ -25,6 +28,10 @@ export async function POST() {
 
     let totalDeleted = 0;
     const details: string[] = [];
+
+    if (!supabase) {
+      return NextResponse.json({ ok: false, error: "Supabase client not configured" }, { status: 500 });
+    }
 
     for (const t of targets) {
       const { count, error } = await supabase

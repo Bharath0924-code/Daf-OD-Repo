@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { createClient , SupabaseClient } from "@supabase/supabase-js";
 import TerminalNav from "@/components/TerminalNav";
 import SportStrip, { SportIcon, formatSportName, getSportTheme } from "@/components/SportStrip";
 
@@ -40,10 +40,11 @@ interface MomentumAlert {
 type QuickMode = "all" | "alerts" | "close" | "pinned";
 type AlertFilter = "all" | "SCORE" | "ODDS_DROP";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+const _sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const _sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+;
+const supabase: SupabaseClient<any> | null =
+  _sbUrl && _sbKey ? createClient(_sbUrl, _sbKey) : null;
 
 function formatSafeTime(iso?: string | null): string {
   if (!iso) return "Live";
@@ -140,6 +141,10 @@ export default function InPlayPage() {
 let liveRows: LiveMatch[] = [];
     let tickRows: LiveTick[] = [];
 
+    if (!supabase) {
+      setResyncing(false);
+      return;
+    }
     const { data: clientLive, error: clientLiveErr } = await supabase
       .from("matches")
       .select("*")
@@ -149,7 +154,7 @@ let liveRows: LiveMatch[] = [];
 
     if (!clientLiveErr && Array.isArray(clientLive) && clientLive.length > 0) {
       liveRows = clientLive;
-      const { data: clientTicks, error: clientTicksErr } = await supabase
+      const { data: clientTicks, error: clientTicksErr } = await supabase!
         .from("live_odds_ticks")
         .select("*")
         .limit(800);
@@ -332,12 +337,13 @@ let liveRows: LiveMatch[] = [];
     loadSnapshot();
     if (!autoSyncEnabled) return;
 
+    if (!supabase) return;
     const channel = supabase
       .channel("ovrline-inplay-stream")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "matches" },
-        (payload) => {
+        (payload: any) => {
           const row = payload.new as LiveMatch | undefined;
           if (!row || !row.id) return;
 
@@ -374,7 +380,7 @@ let liveRows: LiveMatch[] = [];
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "live_odds_ticks" },
-        (payload) => {
+        (payload: any) => {
           const tick = payload.new as LiveTick | undefined;
           if (!tick || !tick.match_id) return;
 
@@ -415,12 +421,12 @@ let liveRows: LiveMatch[] = [];
           prevOddsRef.current[tick.match_id] = { ...prevOdds, ...nextOdds };
         }
       )
-      .subscribe((status) => {
+      .subscribe((status: any) => {
         setWsConnected(status === "SUBSCRIBED");
       });
 
     return () => {
-      supabase.removeChannel(channel);
+      supabase?.removeChannel(channel);
     };
   }, [loadSnapshot, pushAlert, autoSyncEnabled]);
 
