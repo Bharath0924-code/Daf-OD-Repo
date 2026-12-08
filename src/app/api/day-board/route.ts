@@ -126,27 +126,48 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // 5. Fetch Top DB Calibration Insights for Row 4
+  // 5. Fetch Top DB Calibration Insights for Row 4 (non-blocking)
   let calibrationStats: Record<string, unknown>[] = [];
   if (serverSupabase) {
-    let calQuery = serverSupabase
-      .from("market_calibration_stats")
-      .select("*")
-      .gte("sample_size", 5)
-      .order("historical_win_rate", { ascending: false })
-      .limit(8);
-    if (sport !== "all") {
-      calQuery = calQuery.eq("sport", sport);
+    try {
+      let calQuery = serverSupabase
+        .from("market_calibration_stats")
+        .select("*")
+        .gte("sample_size", 5)
+        .order("historical_win_rate", { ascending: false })
+        .limit(8);
+      if (sport !== "all") {
+        calQuery = calQuery.eq("sport", sport);
+      }
+      const { data } = await calQuery;
+      calibrationStats = (data ?? []) as Record<string, unknown>[];
+    } catch {
+      calibrationStats = [];
     }
-    const { data } = await calQuery;
-    calibrationStats = (data ?? []) as Record<string, unknown>[];
   }
 
+  let frozenPicks: any[] = [];
+  let gradingSummary: any = {
+    total: 0,
+    settled: 0,
+    pending: 0,
+    wins: 0,
+    losses: 0,
+    winRatePct: 0,
+    roiPct: 0,
+  };
+  try {
     await freezeDayBoardPicks(accuratePicks, nowMs);
-  const { picks: frozenPicks, summary: gradingSummary } = await gradeFrozenDayBoardPicks(nowMs);
+    const graded = await gradeFrozenDayBoardPicks(nowMs);
+    frozenPicks = graded.picks ?? [];
+    gradingSummary = graded.summary ?? gradingSummary;
+  } catch {
+    // Non-blocking when frozen ledger table or write key is unavailable
+  }
+
   const walkForwardBaseline = runWalkForwardBacktest(frozenPicks);
 
-return NextResponse.json(
+  return NextResponse.json(
     {
       sport,
       window: windowParam,

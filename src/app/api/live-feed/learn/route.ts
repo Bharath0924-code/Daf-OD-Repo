@@ -13,7 +13,7 @@ async function handle(req: NextRequest) {
   if (!serverSupabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
   }
-  const { data, error } = await serverSupabase.rpc("learn_live_patterns_from_totals", { p_limit: 200 });
+  const { data, error } = await serverSupabase?.rpc("learn_live_patterns_from_totals", { p_limit: 200 });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true, matchesLearned: data ?? 0 });
 }
