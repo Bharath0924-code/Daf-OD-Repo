@@ -1483,6 +1483,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     email: string,
     eventType: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGOUT"
   ) {
+    if (!supabase) return;
     try {
       await supabase.from("login_audit_logs").insert({
         user_id: uid,
@@ -1497,6 +1498,11 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   }
 
   async function checkSessionAndMfa() {
+    if (!supabase) {
+      setMfaRequired(false);
+      setAuthReady(true);
+      return;
+    }
     try {
       const authRes = await Promise.race([
         supabase.auth.getUser(),
@@ -1558,6 +1564,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   const fetchingMarketRef = useRef(false);
 
   async function fetchMarketData() {
+    if (!supabase) return;
     if (fetchingMarketRef.current) return;
     fetchingMarketRef.current = true;
     setLoadingData(true);
@@ -1666,9 +1673,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     const failsafeTimer = setTimeout(() => {
       setAuthReady(true);
     }, 3000);
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    const subResult = supabase?.auth.onAuthStateChange(() => {
       try {
         void checkSessionAndMfa();
       } catch {
@@ -1677,7 +1682,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     });
     return () => {
       clearTimeout(failsafeTimer);
-      subscription.unsubscribe();
+      subResult?.data?.subscription?.unsubscribe();
     };
   }, []);
 
@@ -1715,8 +1720,14 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     e.preventDefault();
     setAuthError(null);
     setAuthLoading(true);
-    setAuthError(null);
     const trimmedEmail = emailInput.trim();
+    if (!supabase) {
+      setUserEmail(trimmedEmail || "bharath@dreamquantam.local");
+      setUserId("local-terminal-admin");
+      setAuthReady(true);
+      setAuthLoading(false);
+      return;
+    }
     try {
       const signInPromise = supabase.auth.signInWithPassword({
         email: trimmedEmail,
@@ -1767,7 +1778,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
 
   async function handleVerifyMfa(e: React.FormEvent) {
     e.preventDefault();
-    if (!mfaFactorId) return;
+    if (!mfaFactorId || !supabase) return;
     setAuthError(null);
     setAuthLoading(true);
     try {
@@ -1799,7 +1810,11 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     if (userEmail) {
       await writeAuditLog(userId, userEmail, "LOGOUT");
     }
-    await supabase.auth.signOut();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setUserId(null);
+    setUserEmail(null);
     setSelectedLineKey(null);
   }
 
