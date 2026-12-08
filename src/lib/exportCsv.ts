@@ -37,6 +37,7 @@ function triggerDownload(filename: string, csvContent: string): void {
 
 export async function downloadOddsHistoryCsv(): Promise<number> {
   const supabase = getSupabaseBrowserClient();
+  if (!supabase) return 0;
   const { data, error } = await supabase
     .from("prematch_totals")
     .select("*")
@@ -52,6 +53,7 @@ export async function downloadOddsHistoryCsv(): Promise<number> {
 
 export async function downloadSettledResultsCsv(): Promise<number> {
   const supabase = getSupabaseBrowserClient();
+  if (!supabase) return 0;
   const { data, error } = await supabase
     .from("graded_line_outcomes")
     .select("*")
