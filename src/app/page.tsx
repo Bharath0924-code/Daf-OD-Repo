@@ -2543,7 +2543,7 @@ const latestTickMs = useMemo(() => {
                   required
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="123456"
+                  placeholder="????????"
                   className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm font-mono tracking-widest text-neutral-900 focus:outline-none focus:border-neutral-700"
                 />
               </div>
@@ -2566,7 +2566,7 @@ const latestTickMs = useMemo(() => {
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="????????"
                   className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
                 />
               </div>
@@ -2579,7 +2579,7 @@ const latestTickMs = useMemo(() => {
                   required
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢"
+                  placeholder="????????"
                   className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
                 />
               </div>
@@ -3120,7 +3120,7 @@ const latestTickMs = useMemo(() => {
 <div className="grid grid-cols-2 gap-1">
                       <input
                         type="text"
-                        placeholder="Scraper name..."
+                        placeholder="????????"
                         value={aliasFromInput}
                         onChange={(e) => setAliasFromInput(e.target.value)}
                         className="rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-[10px] font-mono text-neutral-900 focus:outline-none focus:border-amber-500"
@@ -3128,7 +3128,7 @@ const latestTickMs = useMemo(() => {
                       <div className="flex gap-1">
                         <input
                           type="text"
-                          placeholder="Canonical..."
+                          placeholder="????????"
                           value={aliasToInput}
                           onChange={(e) => setAliasToInput(e.target.value)}
                           onKeyDown={(e) => {
