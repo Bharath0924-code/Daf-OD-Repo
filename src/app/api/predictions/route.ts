@@ -174,8 +174,9 @@ async function computeAllSportMarkets(
     if (!rawSport) continue;
     const { sport, league } = normalizeSportAndLeague(rawSport);
 
-    const kickoffMs = new Date(String(row.commence_time ?? "")).getTime();
-    if (!Number.isFinite(kickoffMs) || kickoffMs <= nowMs - 2 * 3600 * 1000) continue;
+    const rawKickoff = String(row.commence_time ?? "").trim();
+    const kickoffMs = rawKickoff ? new Date(rawKickoff).getTime() : NaN;
+    if (Number.isFinite(kickoffMs) && kickoffMs <= nowMs - 24 * 3600 * 1000) continue;
 
     const pt = Number(row.point ?? 0);
     const roundedPt = Math.round(pt * 100) / 100;
@@ -195,7 +196,7 @@ async function computeAllSportMarkets(
       league,
       home_team: String(row.home_team ?? "Home"),
       away_team: String(row.away_team ?? "Away"),
-      kickoff_at: new Date(kickoffMs).toISOString(),
+      kickoff_at: Number.isFinite(kickoffMs) ? new Date(kickoffMs).toISOString() : new Date(nowMs).toISOString(),
       marketKey: spec.marketKey,
       marketType: spec.marketType,
       labelA: spec.labelA,
