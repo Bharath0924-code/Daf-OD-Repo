@@ -88,17 +88,17 @@ const WINDOW_OPTIONS: { key: WindowFilter; label: string }[] = [
 ];
 
 const ODDS_PRESETS = [
-  { label: "All Odds (1.01 Ã¢â‚¬“ 100.0)", min: 1.01, max: 100.0 },
-  { label: "Short Favorites (1.01 Ã¢â‚¬“ 1.55)", min: 1.01, max: 1.55 },
-  { label: "Core Market (1.55 Ã¢â‚¬“ 2.15)", min: 1.55, max: 2.15 },
-  { label: "Plus Money (2.15 Ã¢â‚¬“ 3.50)", min: 2.15, max: 3.5 },
+  { label: "All Odds (1.01 â‚¬“ 100.0)", min: 1.01, max: 100.0 },
+  { label: "Short Favorites (1.01 â‚¬“ 1.55)", min: 1.01, max: 1.55 },
+  { label: "Core Market (1.55 â‚¬“ 2.15)", min: 1.55, max: 2.15 },
+  { label: "Plus Money (2.15 â‚¬“ 3.50)", min: 2.15, max: 3.5 },
   { label: "High Odds (3.50+)", min: 3.5, max: 100.0 },
 ];
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 function formatInr(amount: number): string {
-  return `Ã¢â€šÂ¹${amount.toLocaleString("en-IN", {
+  return `â€š${amount.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -340,7 +340,7 @@ function CollapsibleCalendarPicker({
             </span>
           </span>
           <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border ${themeMode === "dark" ? "text-white bg-white/10 border-white/25" : "text-neutral-900 bg-[#f1f5f9] border-[#cbd5e1]"}`}>
-            {isOpen ? "Hide Ã¢–Â²" : "Expand Ã¢–Â¼"}
+            {isOpen ? "Hide –" : "Expand –"}
           </span>
         </button>
       </div>
@@ -375,7 +375,7 @@ function CollapsibleCalendarPicker({
               aria-label="Previous month"
               className="px-2 py-1 rounded-md bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-xs font-mono text-neutral-800"
             >
-              Ã¢â‚¬Â¹
+              â‚¬
             </button>
             <span className="text-xs font-semibold text-neutral-900">
               {monthLabel} ({formatMonthKey(viewYear, viewMonth)})
@@ -386,7 +386,7 @@ function CollapsibleCalendarPicker({
               aria-label="Next month"
               className="px-2 py-1 rounded-md bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-xs font-mono text-neutral-800"
             >
-              Ã¢â‚¬Âº
+              â‚¬
             </button>
           </div>
 
@@ -477,7 +477,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
   return (
     <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2">
       <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-neutral-600">
-        <span>Price Anatomy · Open Ã¢â€ ’ Now</span>
+        <span>Price Anatomy · Open â€ ’ Now</span>
         <span className="text-emerald-700 font-bold">{confidenceLabel}</span>
       </div>
 
@@ -2543,7 +2543,7 @@ const latestTickMs = useMemo(() => {
                   required
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="????????"
+                  placeholder="********"
                   className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm font-mono tracking-widest text-neutral-900 focus:outline-none focus:border-neutral-700"
                 />
               </div>
@@ -2566,7 +2566,7 @@ const latestTickMs = useMemo(() => {
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="????????"
+                  placeholder="********"
                   className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
                 />
               </div>
@@ -2579,7 +2579,7 @@ const latestTickMs = useMemo(() => {
                   required
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="????????"
+                  placeholder="********"
                   className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
                 />
               </div>
@@ -3120,7 +3120,7 @@ const latestTickMs = useMemo(() => {
 <div className="grid grid-cols-2 gap-1">
                       <input
                         type="text"
-                        placeholder="????????"
+                        placeholder="********"
                         value={aliasFromInput}
                         onChange={(e) => setAliasFromInput(e.target.value)}
                         className="rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-[10px] font-mono text-neutral-900 focus:outline-none focus:border-amber-500"
@@ -3128,7 +3128,7 @@ const latestTickMs = useMemo(() => {
                       <div className="flex gap-1">
                         <input
                           type="text"
-                          placeholder="????????"
+                          placeholder="********"
                           value={aliasToInput}
                           onChange={(e) => setAliasToInput(e.target.value)}
                           onKeyDown={(e) => {
@@ -3214,7 +3214,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] shadow-2xs cursor-pointer text-center"
                       >
-                        Ã¢â€ “ Odds CSV
+                        â€ “ Odds CSV
                       </button>
                       <button
                         type="button"
@@ -3224,7 +3224,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
                       >
-                        Ã¢â€ “ Results CSV
+                        â€ “ Results CSV
                       </button>
                     </div>
                   </div>
