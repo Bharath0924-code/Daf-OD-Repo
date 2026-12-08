@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
 const ALLOWED_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || "").trim();
 const REPO = (process.env.GITHUB_REPO || "Bharath0924-code/Daf-OD-Repo").trim();
-const WORKFLOW_FILE = "dafabet-24x7-pipeline.yml";
+const WORKFLOW_FILE = "live-24x7-pipeline.yml";
 
 function getSupabase() {
   const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();

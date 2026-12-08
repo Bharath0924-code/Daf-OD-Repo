@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const REPO = process.env.GITHUB_REPO || "Bharath0924-code/Daf-OD-Repo";
-const WORKFLOW_FILE = "dafabet-24x7-pipeline.yml";
+const WORKFLOW_FILE = "live-24x7-pipeline.yml";
 
 function buildHeaders() {
   const headers: Record<string, string> = {
