@@ -88,10 +88,10 @@ const WINDOW_OPTIONS: { key: WindowFilter; label: string }[] = [
 ];
 
 const ODDS_PRESETS = [
-  { label: "All Odds (1.01 â‚¬“ 100.0)", min: 1.01, max: 100.0 },
-  { label: "Short Favorites (1.01 â‚¬“ 1.55)", min: 1.01, max: 1.55 },
-  { label: "Core Market (1.55 â‚¬“ 2.15)", min: 1.55, max: 2.15 },
-  { label: "Plus Money (2.15 â‚¬“ 3.50)", min: 2.15, max: 3.5 },
+  { label: "All Odds (1.01 •“ 100.0)", min: 1.01, max: 100.0 },
+  { label: "Short Favorites (1.01 •“ 1.55)", min: 1.01, max: 1.55 },
+  { label: "Core Market (1.55 •“ 2.15)", min: 1.55, max: 2.15 },
+  { label: "Plus Money (2.15 •“ 3.50)", min: 2.15, max: 3.5 },
   { label: "High Odds (3.50+)", min: 3.5, max: 100.0 },
 ];
 
@@ -375,7 +375,7 @@ function CollapsibleCalendarPicker({
               aria-label="Previous month"
               className="px-2 py-1 rounded-md bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-xs font-mono text-neutral-800"
             >
-              â‚¬
+              •
             </button>
             <span className="text-xs font-semibold text-neutral-900">
               {monthLabel} ({formatMonthKey(viewYear, viewMonth)})
@@ -386,7 +386,7 @@ function CollapsibleCalendarPicker({
               aria-label="Next month"
               className="px-2 py-1 rounded-md bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-xs font-mono text-neutral-800"
             >
-              â‚¬
+              •
             </button>
           </div>
 
