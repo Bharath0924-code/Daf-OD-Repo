@@ -6,9 +6,9 @@ type ThemeMode = "dark" | "light";
 type FontScale = "tiny" | "small" | "normal";
 
 const FONT_PX: Record<FontScale, string> = {
-  tiny: "14px",
-  small: "15px",
-  normal: "16px",
+  tiny: "11.5px",
+  small: "13.5px",
+  normal: "15.5px",
 };
 
 function normalizeScale(raw: string | null): FontScale {
@@ -64,9 +64,9 @@ export default function DisplayControls() {
       >
         {(
           [
-            { id: "tiny", textClass: "text-[11px] leading-none", title: "Compact text (14px)" },
-            { id: "small", textClass: "text-[13px] leading-none", title: "Medium text (15px)" },
-            { id: "normal", textClass: "text-[15.5px] leading-none", title: "Standard text (16px)" },
+            { id: "tiny", textClass: "text-[11px] leading-none", title: "Tiny text (11.5px)" },
+            { id: "small", textClass: "text-[13px] leading-none", title: "Small text (13.5px)" },
+            { id: "normal", textClass: "text-[15.5px] leading-none", title: "Standard text (15.5px)" },
           ] as { id: FontScale; textClass: string; title: string }[]
         ).map((item) => {
           const active = fontScale === item.id;

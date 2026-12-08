@@ -271,31 +271,32 @@ export default function SportStrip({
   const items: [string, number][] = [["all", totalCount], ...counts];
 
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+    <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5 items-stretch">
       {items.map(([sp, count]) => {
         const active = selectedSport === sp;
         const theme = getSportTheme(sp);
         return (
           <button
+            type="button"
             key={sp}
             onClick={() => onSelect(sp)}
-            className={`group flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-all text-left min-w-0 ${
+            className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-lg border transition-all text-left min-w-0 h-full ${
               active
                 ? `${theme.activeBg} ${theme.activeBorder} ${theme.activeText} shadow-sm`
                 : "bg-zinc-950/90 border-zinc-800/90 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900"
             }`}
           >
             <div
-              className={`shrink-0 p-1.5 rounded-md border ${theme.iconBg} ${theme.iconBorder}`}
+              className={`w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-md border ${theme.iconBg} ${theme.iconBorder}`}
             >
-              <SportIcon sport={sp} className="w-3.5 h-3.5" />
+              <SportIcon sport={sp} className="w-4 h-4 shrink-0" />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold tracking-tight leading-tight truncate">
+            <div className="min-w-0 flex-1 flex flex-col justify-center">
+              <div className="text-xs font-semibold tracking-tight leading-snug truncate">
                 {theme.label}
               </div>
               <div
-                className={`text-xs font-mono font-bold tabular-nums leading-tight mt-0.5 ${
+                className={`text-xs font-mono font-bold tabular-nums leading-snug mt-0.5 ${
                   active ? theme.badgeText : "text-zinc-400"
                 }`}
               >

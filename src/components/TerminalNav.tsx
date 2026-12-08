@@ -100,7 +100,7 @@ export default function TerminalNav() {
           >
             <svg
               viewBox="0 0 64 64"
-              className="w-8 h-8 shrink-0 block self-center drop-shadow-[0_2px_6px_rgba(245,158,11,0.28)]"
+              className="w-10 h-10 sm:w-11 sm:h-11 w-8 h-8 shrink-0 block self-center drop-shadow-[0_2px_6px_rgba(245,158,11,0.28)]"
               fill="none"
             >
               <defs>
@@ -160,10 +160,10 @@ export default function TerminalNav() {
             </svg>
 
             <div className="inline-flex flex-col items-center justify-center">
-              <span className="dq-gold-title font-sans font-black tracking-[0.06em] text-sm sm:text-[15px] leading-none uppercase">
+              <span className="dq-gold-title font-sans font-black tracking-[0.07em] text-base sm:text-lg leading-none uppercase">
                 DREAM QUANTUM
               </span>
-              <span className="dq-silver-sub mt-1 font-sans font-extrabold tracking-[0.26em] text-[9.5px] sm:text-[10px] leading-none uppercase">
+              <span className="dq-silver-sub mt-1 font-sans font-extrabold tracking-[0.24em] text-[11px] sm:text-xs leading-none uppercase">
                 TERMINAL
               </span>
             </div>
