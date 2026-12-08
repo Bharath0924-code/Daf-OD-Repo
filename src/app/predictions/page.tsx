@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import TerminalNav from "@/components/TerminalNav";
@@ -53,8 +53,8 @@ type QuickFilter = "all" | "pos_ev" | "high_sample" | "tracked";
 
 export default function PredictionsPage() {
   const [selectedSport, setSelectedSport] = useState<string>("all");
-  const [minSamples, setMinSamples] = useState<number>(10);
-  const [minEdge, setMinEdge] = useState<number>(0);
+  const [minSamples, setMinSamples] = useState<number>(-0.15);
+  const [minEdge, setMinEdge] = useState<number>(-0.15);
   const [stakeUnits, setStakeUnits] = useState<number>(1);
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -126,7 +126,7 @@ export default function PredictionsPage() {
       "table_tennis",
       "volleyball",
       "badminton",
-      "esports",
+      "ice_hockey",`r`n      "esports",
     ];
     const counts: Record<string, number> = {};
     for (const s of baseSports) {
