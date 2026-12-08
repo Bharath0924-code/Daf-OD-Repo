@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-function getServerSupabase() {
+function getServerSupabase(): SupabaseClient<any> | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -115,12 +115,12 @@ function classifyMarket(
 }
 
 async function computeAllSportMarkets(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient<any>,
   minSamples: number,
   minEdge: number
-) {
+): Promise<Record<string, unknown>[]> {
   const nowMs = Date.now();
-  const [{ data: upcomingRows, error: upErr }, { data: settledRows }] = await Promise.all([
+  const [{ data: rawUpcoming, error: upErr }, { data: rawSettled }] = await Promise.all([
     supabase
       .from("prematch_totals")
       .select("match_id,sport,home_team,away_team,commence_time,outcome_name,point,odds,fetched_at")
@@ -132,11 +132,12 @@ async function computeAllSportMarkets(
       .limit(5000),
   ]);
 
-  if (upErr || !Array.isArray(upcomingRows) || upcomingRows.length === 0) {
+  const upcomingRows = (Array.isArray(rawUpcoming) ? rawUpcoming : []) as Record<string, unknown>[];
+  if (upErr || upcomingRows.length === 0) {
     return [];
   }
 
-  const settledList = Array.isArray(settledRows) ? settledRows : [];
+  const settledList = (Array.isArray(rawSettled) ? rawSettled : []) as Record<string, unknown>[];
   const priorByType = new Map<string, { n: number; priorA: number }>();
 
   for (const r of settledList) {
@@ -324,7 +325,7 @@ export async function GET(req: NextRequest) {
         p_min_edge: minEdge,
       });
       if (!error && Array.isArray(data)) {
-        combined = [...data];
+        combined = [...(data as Record<string, unknown>[])];
       }
     }
 
