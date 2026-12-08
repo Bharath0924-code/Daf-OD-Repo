@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
   for (const chunk of chunkArray(withEventId, 15)) {
     const { error } = await serverSupabase
       .from("matches")
-      .upsert(chunk, { onConflict: "dafabet_event_id" });
+      .upsert(chunk, { onConflict: "id" });
     if (error) {
       console.error("[ingest/sync] batch event upsert error:", error.message);
       if (isUpstreamDisconnect(error.message)) {
@@ -156,7 +156,7 @@ export async function POST(req: NextRequest) {
       for (const row of chunk) {
         const { error: rowErr } = await serverSupabase
           .from("matches")
-          .upsert(row, { onConflict: "dafabet_event_id" });
+          .upsert(row, { onConflict: "id" });
         if (rowErr) console.error('[ingest/sync] row upsert error:', rowErr.message, row.id, row.dafabet_event_id); else upsertedCount += 1;
       }
     } else {
