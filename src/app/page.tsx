@@ -88,10 +88,10 @@ const WINDOW_OPTIONS: { key: WindowFilter; label: string }[] = [
 ];
 
 const ODDS_PRESETS = [
-  { label: "All Odds (1.01 Ã¢â‚¬â€œ 100.0)", min: 1.01, max: 100.0 },
-  { label: "Short Favorites (1.01 Ã¢â‚¬â€œ 1.55)", min: 1.01, max: 1.55 },
-  { label: "Core Market (1.55 Ã¢â‚¬â€œ 2.15)", min: 1.55, max: 2.15 },
-  { label: "Plus Money (2.15 Ã¢â‚¬â€œ 3.50)", min: 2.15, max: 3.5 },
+  { label: "All Odds (1.01 Ã¢â‚¬“ 100.0)", min: 1.01, max: 100.0 },
+  { label: "Short Favorites (1.01 Ã¢â‚¬“ 1.55)", min: 1.01, max: 1.55 },
+  { label: "Core Market (1.55 Ã¢â‚¬“ 2.15)", min: 1.55, max: 2.15 },
+  { label: "Plus Money (2.15 Ã¢â‚¬“ 3.50)", min: 2.15, max: 3.5 },
   { label: "High Odds (3.50+)", min: 3.5, max: 100.0 },
 ];
 
@@ -340,7 +340,7 @@ function CollapsibleCalendarPicker({
             </span>
           </span>
           <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border ${themeMode === "dark" ? "text-white bg-white/10 border-white/25" : "text-neutral-900 bg-[#f1f5f9] border-[#cbd5e1]"}`}>
-            {isOpen ? "Hide Ã¢â€“Â²" : "Expand Ã¢â€“Â¼"}
+            {isOpen ? "Hide Ã¢–Â²" : "Expand Ã¢–Â¼"}
           </span>
         </button>
       </div>
@@ -477,7 +477,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
   return (
     <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2">
       <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-neutral-600">
-        <span>Price Anatomy Ã‚Â· Open Ã¢â€ â€™ Now</span>
+        <span>Price Anatomy · Open Ã¢â€ ’ Now</span>
         <span className="text-emerald-700 font-bold">{confidenceLabel}</span>
       </div>
 
@@ -514,7 +514,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
 }
 
 function OddsSparkline({ values }: { values: number[] }) {
-  if (!values || values.length < 2) {
+  if (false && (!values || values.length < 2)) {
     return (
       <div className="text-[11px] text-neutral-500">
         Single snapshot captured ? more ticks plot drift curve.
@@ -2740,7 +2740,7 @@ const latestTickMs = useMemo(() => {
                       <div>
                         <div className="text-xs font-extrabold text-neutral-950">Bharath Kumar</div>
                         <div className="text-[10px] font-mono text-emerald-700 font-semibold">
-                          Dream Quantum Pro Ã¢â‚¬Â¢ Active
+                          Dream Quantum Pro • Active
                         </div>
                       </div>
                     </div>
@@ -3214,7 +3214,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] shadow-2xs cursor-pointer text-center"
                       >
-                        Ã¢â€ â€œ Odds CSV
+                        Ã¢â€ “ Odds CSV
                       </button>
                       <button
                         type="button"
@@ -3224,7 +3224,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
                       >
-                        Ã¢â€ â€œ Results CSV
+                        Ã¢â€ “ Results CSV
                       </button>
                     </div>
                   </div>
@@ -3617,7 +3617,7 @@ const latestTickMs = useMemo(() => {
                           {game.homeTeam} vs {game.awayTeam}
                         </div>
                         <div className="text-[11px] text-neutral-500">
-                          {game.league || game.sport} Ã¢â‚¬Â¢ {game.clock}{game.score ? ` Ã¢â‚¬Â¢ ${game.score}` : ""}
+                          {game.league || game.sport} • {game.clock}{game.score ? ` • ${game.score}` : ""}
                         </div>
                       </div>
                       <button
@@ -4137,7 +4137,7 @@ function renderLineButton(
         </div>
         <div className="text-[10px] font-mono text-neutral-600 flex items-center gap-1 mt-0.5 tabular-nums">
           <span>Pred {line.model_win_pct.toFixed(1)}%</span>
-          <span>Ã¢â‚¬Â¢</span>
+          <span>•</span>
           <span className="text-neutral-800 font-semibold">Fair {line.fair_odds.toFixed(2)}</span>
         </div>
       </div>
