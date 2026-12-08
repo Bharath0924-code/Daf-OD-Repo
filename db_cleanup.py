@@ -40,7 +40,7 @@ def get_supabase():
 def detect_timestamp_col(sb, table_name: str, candidates: list[str]) -> str | None:
     sample = sb.table(table_name).select("*").limit(1).execute()
     if not sample.data:
-        return candidates[0] if candidates else None
+        return None
     keys = set(sample.data[0].keys())
     for col in candidates:
         if col in keys:
