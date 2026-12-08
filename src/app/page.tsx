@@ -98,7 +98,7 @@ const ODDS_PRESETS = [
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 function formatInr(amount: number): string {
-  return `â€š${amount.toLocaleString("en-IN", {
+  return `—š${amount.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -477,7 +477,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
   return (
     <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2">
       <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-neutral-600">
-        <span>Price Anatomy · Open â€ ’ Now</span>
+        <span>Price Anatomy · Open —’ Now</span>
         <span className="text-emerald-700 font-bold">{confidenceLabel}</span>
       </div>
 
@@ -3214,7 +3214,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] shadow-2xs cursor-pointer text-center"
                       >
-                        â€ “ Odds CSV
+                        —  Odds CSV
                       </button>
                       <button
                         type="button"
@@ -3224,7 +3224,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
                       >
-                        â€ “ Results CSV
+                        —  Results CSV
                       </button>
                     </div>
                   </div>
