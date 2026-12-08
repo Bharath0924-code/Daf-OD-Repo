@@ -2631,7 +2631,7 @@ const latestTickMs = useMemo(() => {
           </div>
 
           <div className="justify-self-center flex items-center justify-center">
-            <div className="h-20 w-52 sm:h-24 sm:w-64 rounded-2xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center">
+            <div className="h-16 w-40 sm:h-20 sm:w-52 lg:h-24 lg:w-64 rounded-2xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
               <div className="relative h-full w-full overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
@@ -2645,7 +2645,7 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-          <div className="relative flex items-center gap-2 justify-end flex-nowrap min-w-0">
+          <div className="relative flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full">
             <button
               onClick={() => setAutoSync((v) => !v)}
               className={`h-7 px-2 rounded-lg border text-[10px] font-mono font-semibold inline-flex items-center transition whitespace-nowrap ${
@@ -3235,8 +3235,8 @@ const latestTickMs = useMemo(() => {
         </div>
 
         {/* Evenly aligned second row */}
-        <div className="flex items-center justify-between gap-1.5 flex-nowrap pt-1 border-t border-[#e2e8f0]">
-          <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-0.5 text-[10px] whitespace-nowrap leading-tight">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#e2e8f0] max-w-full">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-0.5 text-[10px] leading-tight max-w-full">
             <button
               onClick={() => setActiveTab("MARKETS")}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
@@ -3293,7 +3293,7 @@ const latestTickMs = useMemo(() => {
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums flex-nowrap">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums max-w-full">
             <div className="py-0.5 px-2 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1 text-[10px] whitespace-nowrap leading-tight">
               <span>Live</span>
               <span className="font-bold text-[10px] whitespace-nowrap leading-tight">{liveMatchCount}</span>

@@ -1,8 +1,20 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @theme inline {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Dream Quantum Terminal ? Scoped Dark Mode */
@@ -123,4 +135,204 @@
 
 .dq-dark .border-\[\#e5e9ef\] {
   border-color: #1e293b !important;
+}
+
+
+/* === OVRLINE LITE THEME === */
+html.ovrline-light body,
+html.ovrline-light .bg-zinc-950,
+html.ovrline-light .bg-zinc-950\/90 {
+  background-color: #f4f6f9 !important;
+  color: #0f172a !important;
+}
+
+html.ovrline-light nav,
+html.ovrline-light header.border-b,
+html.ovrline-light .bg-zinc-900,
+html.ovrline-light .bg-zinc-900\/90,
+html.ovrline-light .bg-zinc-900\/80,
+html.ovrline-light .bg-zinc-900\/70,
+html.ovrline-light .bg-zinc-900\/60,
+html.ovrline-light .bg-zinc-900\/40,
+html.ovrline-light .bg-zinc-900\/30 {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.ovrline-light .bg-zinc-800 {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html.ovrline-light .hover\:bg-zinc-900:hover,
+html.ovrline-light .hover\:bg-zinc-900\/80:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html.ovrline-light .border-zinc-800,
+html.ovrline-light .border-zinc-800\/90,
+html.ovrline-light .border-zinc-800\/80,
+html.ovrline-light .border-zinc-700,
+html.ovrline-light .divide-zinc-800\/80 > :not([hidden]) ~ :not([hidden]),
+html.ovrline-light .divide-zinc-800\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #cbd5e1 !important;
+}
+
+html.ovrline-light .text-zinc-100,
+html.ovrline-light .text-zinc-200 {
+  color: #0f172a !important;
+}
+
+html.ovrline-light .text-zinc-300 {
+  color: #1e293b !important;
+}
+
+html.ovrline-light .text-zinc-400 {
+  color: #475569 !important;
+}
+
+html.ovrline-light .text-zinc-500 {
+  color: #64748b !important;
+}
+
+html.ovrline-light input,
+html.ovrline-light select {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Crisp daylight contrast for emerald, amber, cyan & sport badges */
+html.ovrline-light .text-emerald-400,
+html.ovrline-light .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html.ovrline-light .bg-emerald-950,
+html.ovrline-light .bg-emerald-950\/90,
+html.ovrline-light .bg-emerald-950\/70,
+html.ovrline-light .bg-emerald-950\/30 {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+}
+
+html.ovrline-light .text-amber-300,
+html.ovrline-light .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html.ovrline-light .bg-amber-950,
+html.ovrline-light .bg-amber-950\/70,
+html.ovrline-light .bg-amber-950\/30,
+html.ovrline-light .bg-amber-950\/15 {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+html.ovrline-light .text-cyan-300,
+html.ovrline-light .text-cyan-400 {
+  color: #0e7490 !important;
+}
+
+html.ovrline-light .bg-cyan-950,
+html.ovrline-light .bg-cyan-950\/80 {
+  background-color: #cffafe !important;
+  color: #155e75 !important;
+}
+
+html.ovrline-light .text-lime-400,
+html.ovrline-light .text-lime-200 {
+  color: #3f6212 !important;
+}
+html.ovrline-light .bg-lime-950\/80 {
+  background-color: #ecfccb !important;
+}
+
+html.ovrline-light .text-rose-400,
+html.ovrline-light .text-rose-200 {
+  color: #be123c !important;
+}
+html.ovrline-light .bg-rose-950\/80 {
+  background-color: #ffe4e6 !important;
+}
+
+html.ovrline-light .text-orange-400,
+html.ovrline-light .text-orange-200 {
+  color: #c2410c !important;
+}
+html.ovrline-light .bg-orange-950\/80 {
+  background-color: #ffedd5 !important;
+}
+
+html.ovrline-light .text-sky-400,
+html.ovrline-light .text-sky-200 {
+  color: #0369a1 !important;
+}
+html.ovrline-light .bg-sky-950\/80 {
+  background-color: #e0f2fe !important;
+}
+
+html.ovrline-light .text-violet-400,
+html.ovrline-light .text-violet-200 {
+  color: #6d28d9 !important;
+}
+html.ovrline-light .bg-violet-950\/80 {
+  background-color: #ede9fe !important;
+}
+
+html.ovrline-light .text-teal-400,
+html.ovrline-light .text-teal-200 {
+  color: #0f766e !important;
+}
+html.ovrline-light .bg-teal-950\/80 {
+  background-color: #ccfbf1 !important;
+}
+html.ovrline-light .bg-emerald-700,
+html.ovrline-light .bg-emerald-600 {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
+
+/* === AUTO-SYNC CONTRAST FIX === */
+.dq-brand-badge {
+  background: linear-gradient(180deg, #18181b 0%, #09090b 100%) !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+}
+
+.dq-gold-title {
+  background-image: linear-gradient(180deg, #fef08a 0%, #e5be67 52%, #b08732 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: #f3d078 !important;
+}
+
+.dq-silver-sub {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+}
+
+html.ovrline-light .ovrline-autosync-on {
+  background-color: #d1fae5 !important;
+  border-color: #059669 !important;
+  color: #065f46 !important;
+  font-weight: 700 !important;
+}
+
+html.ovrline-light nav .bg-sky-950\/70 {
+  background-color: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+html.ovrline-light nav .text-sky-300,
+html.ovrline-light nav .text-sky-400 {
+  color: #0369a1 !important;
+}
+html.ovrline-light nav .text-amber-300,
+html.ovrline-light nav .text-amber-400 {
+  color: #b45309 !important;
+}
+html.ovrline-light nav .text-emerald-300,
+html.ovrline-light nav .text-emerald-400 {
+  color: #047857 !important;
 }

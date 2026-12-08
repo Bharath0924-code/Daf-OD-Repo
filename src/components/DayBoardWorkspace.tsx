@@ -95,7 +95,6 @@ export function DayBoardWorkspace({ onJotToSlip, onJotBatchToSlip }: DayBoardWor
       setPreMatchAcca(data.preMatchAcca ?? null);
       setCalibrationStats(data.calibrationStats ?? []);
     } finally {
-      clearTimeout(timer);
       setLoading(false);
     }
   }, [selectedSport, selectedWindow, targetOdds]);

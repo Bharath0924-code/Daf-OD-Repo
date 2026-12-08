@@ -1,8 +1,41 @@
-﻿/**
+/**
  * Playveer (16 Pre-Match + Live Sport Feeds) -> Ovrline /api/ingest/sync Collector
  * Run with: npx tsx scripts/collectorWorker.ts
  */
 import { chromium, type Response } from "playwright";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const LOCK_PATH = path.join(os.tmpdir(), "ovrline_playveer_collector.lock");
+
+function acquireSingleWorkerLock(): void {
+  if (fs.existsSync(LOCK_PATH)) {
+    const existingPid = Number(fs.readFileSync(LOCK_PATH, "utf8").trim());
+    if (Number.isFinite(existingPid) && existingPid > 0 && existingPid !== process.pid) {
+      try {
+        process.kill(existingPid, 0);
+        console.error(`[Playveer Collector] Another worker is already active (PID ${existingPid}). Exiting to prevent duplicate fetches.`);
+        process.exit(0);
+      } catch {
+        // Stale PID file from a crashed process — safe to take over
+      }
+    }
+  }
+  fs.writeFileSync(LOCK_PATH, String(process.pid), "utf8");
+  const cleanup = () => {
+    try {
+      if (fs.existsSync(LOCK_PATH) && fs.readFileSync(LOCK_PATH, "utf8").trim() === String(process.pid)) {
+        fs.unlinkSync(LOCK_PATH);
+      }
+    } catch {}
+  };
+  process.on("exit", cleanup);
+  process.on("SIGINT", () => { cleanup(); process.exit(0); });
+  process.on("SIGTERM", () => { cleanup(); process.exit(0); });
+}
+
+acquireSingleWorkerLock();
 
 const INGEST_ENDPOINT = process.env.OVRLINE_INGEST_URL || "http://localhost:3000/api/ingest/sync";
 const INGEST_SECRET = process.env.INGEST_SECRET || "";
@@ -55,6 +88,17 @@ interface NormalizedIngestMatch {
   }[];
 }
 
+const ALLOWED_MARKETS_BY_SPORT: Record<string, Set<string>> = {
+  football: new Set(["1X2", "BTTS", "DOUBLE_CHANCE", "SPREAD", "TOTALS", "OU_1.5", "OU_2.5", "OU_3.5"]),
+  cricket: new Set(["MATCH_WINNER", "1ST_INN_TOTAL_RUNS", "POST_TOSS_TOTAL_RUNS", "TOTALS"]),
+  basketball: new Set(["MATCH_WINNER", "SPREAD", "TOTAL_POINTS", "TOTALS"]),
+  tennis: new Set(["MATCH_WINNER", "SPREAD", "TOTAL_GAMES", "TOTALS"]),
+  table_tennis: new Set(["MATCH_WINNER", "SPREAD", "TOTAL_POINTS", "TOTALS"]),
+  badminton: new Set(["MATCH_WINNER", "SPREAD", "TOTALS"]),
+  volleyball: new Set(["MATCH_WINNER", "SPREAD", "TOTALS"]),
+  ice_hockey: new Set(["1X2", "MATCH_WINNER", "SPREAD", "TOTALS"]),
+};
+
 function normalizeMarketKey(rawName: string, sport: string): string {
   const upper = rawName.toUpperCase();
   const sp = sport.toLowerCase();
@@ -96,7 +140,7 @@ function normalizeMarketKey(rawName: string, sport: string): string {
     return "MATCH_WINNER";
   }
 
-  if (upper.includes("OVER/UNDER") || upper.includes("TOTAL")) {
+  if (upper.includes("OVER/UNDER") || upper.includes("OVER / UNDER") || upper.includes("TOTAL") || upper.includes("GOAL LINE") || upper.includes("MATCH GOALS") || upper.includes("ALT GOALS")) {
     if (sp === "basketball" || sp === "table_tennis") return "TOTAL_POINTS";
     if (upper.includes("1.5")) return "OU_1.5";
     if (upper.includes("2.5")) return "OU_2.5";
@@ -118,6 +162,71 @@ function normalizeSelection(rawSel: string, homeTeam: string, awayTeam: string):
   if (u === "YES") return "YES";
   if (u === "NO") return "NO";
   return u;
+}
+
+function extractLineValue(rawLine: unknown, rawSelText: string, rawMarketText = ""): number | null {
+  if (typeof rawLine === "number" && Number.isFinite(rawLine)) return rawLine;
+  if (typeof rawLine === "string" && rawLine.trim() !== "") {
+    const n = Number(rawLine.trim());
+    if (Number.isFinite(n)) return n;
+  }
+  const selMatch = rawSelText.match(/(?:OVER|UNDER|O|U)\s*[\(\+]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (selMatch?.[1]) {
+    const parsed = Number(selMatch[1]);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const mktMatch = rawMarketText.match(/(?:OVER\/UNDER|TOTAL|GOAL LINE|O\/U)\s*[\(\+]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (mktMatch?.[1]) {
+    const parsed = Number(mktMatch[1]);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function pairOverUnderMarkets(
+  items: NormalizedIngestMatch["markets"]
+): NormalizedIngestMatch["markets"] {
+  const pairedGroups = new Map<
+    string,
+    { over?: NormalizedIngestMatch["markets"][number]; under?: NormalizedIngestMatch["markets"][number] }
+  >();
+  const passthrough: NormalizedIngestMatch["markets"] = [];
+
+  for (const m of items) {
+    const isOu = (m.selection === "OVER" || m.selection === "UNDER") && m.line !== null && Number.isFinite(m.line);
+    if (!isOu) {
+      passthrough.push(m);
+      continue;
+    }
+    const pairKey = `${m.marketKey}|${m.line}`;
+    const bucket = pairedGroups.get(pairKey) ?? {};
+    if (m.selection === "OVER") {
+      if (!bucket.over || m.odds > 0) bucket.over = m;
+    } else {
+      if (!bucket.under || m.odds > 0) bucket.under = m;
+    }
+    pairedGroups.set(pairKey, bucket);
+  }
+
+  const combined: NormalizedIngestMatch["markets"] = [...passthrough];
+  for (const bucket of pairedGroups.values()) {
+    const pairPrices = [bucket.over?.odds, bucket.under?.odds].filter(
+      (v): v is number => typeof v === "number" && Number.isFinite(v) && v > 1.01
+    );
+    if (bucket.over) {
+      combined.push({
+        ...bucket.over,
+        siblingOdds: pairPrices.length > 0 ? pairPrices : bucket.over.siblingOdds,
+      });
+    }
+    if (bucket.under) {
+      combined.push({
+        ...bucket.under,
+        siblingOdds: pairPrices.length > 0 ? pairPrices : bucket.under.siblingOdds,
+      });
+    }
+  }
+  return combined;
 }
 
 function resolveEventSport(obj: Record<string, unknown>, league: string, fallbackSport: string): string {
@@ -222,7 +331,8 @@ function extractMatchesFromAnyJson(
             String(mObj.description ?? mObj.marketName ?? mObj.name ?? mObj.marketType ?? "MATCH_WINNER"),
             resolvedSport
           );
-          const line =
+          if (!ALLOWED_MARKETS_BY_SPORT[resolvedSport]?.has(mKey)) continue;
+          const marketLine =
             mObj.handicap !== undefined && mObj.handicap !== null
               ? Number(mObj.handicap)
               : mObj.line !== undefined && mObj.line !== null
@@ -232,27 +342,41 @@ function extractMatchesFromAnyJson(
           const selections = (mObj.outcomes ?? mObj.selections ?? mObj.runners ?? []) as unknown[];
           if (!Array.isArray(selections)) continue;
 
+          const readPvPrice = (sObj: Record<string, unknown>) => {
+            const cp = (sObj.consolidatedPrice as Record<string, unknown> | undefined)?.currentPrice as Record<string, unknown> | undefined;
+            const rawPrice = cp?.decimal ?? sObj.price ?? sObj.decimalPrice ?? sObj.odds ?? sObj.decimalOdds ?? sObj.euOdds ?? 0;
+            const rawSpread = cp?.spread ?? sObj.handicap ?? sObj.line ?? sObj.points;
+            const numSpread = rawSpread !== undefined && rawSpread !== null ? Number(rawSpread) : NaN;
+            const validSpread = Number.isFinite(numSpread) && Math.abs(numSpread) < 10000 ? numSpread : null;
+            return { price: Number(rawPrice), spread: validSpread };
+          };
+
           const validPrices = selections
-            .map((sel) => {
-              const sObj = sel as Record<string, unknown>;
-              return Number(sObj.price ?? sObj.decimalPrice ?? sObj.odds ?? sObj.decimalOdds ?? sObj.euOdds ?? 0);
-            })
+            .map((sel) => (sel && typeof sel === "object" ? readPvPrice(sel as Record<string, unknown>).price : 0))
             .filter((n) => Number.isFinite(n) && n > 1.01);
 
           for (const sel of selections) {
             if (!sel || typeof sel !== "object") continue;
             const sObj = sel as Record<string, unknown>;
-            const price = Number(
-              sObj.price ?? sObj.decimalPrice ?? sObj.odds ?? sObj.decimalOdds ?? sObj.euOdds ?? 0
-            );
+            if (sObj.hidden === true || sObj.withdrawn === true) continue;
+
+            const { price, spread: selSpread } = readPvPrice(sObj);
             if (!Number.isFinite(price) || price <= 1.01) continue;
 
-            const selName = normalizeSelection(
-              String(sObj.description ?? sObj.name ?? sObj.selectionName ?? sObj.outcome ?? ""),
-              homeTeam,
-              awayTeam
-            );
+            const rawSelLabel = String(sObj.description ?? sObj.name ?? sObj.selectionName ?? sObj.outcome ?? "");
+            const selName = normalizeSelection(rawSelLabel, homeTeam, awayTeam);
             if (!selName) continue;
+
+            const validMarketLine =
+              marketLine !== null && Number.isFinite(marketLine) && Math.abs(marketLine) < 10000
+                ? marketLine
+                : null;
+            const resolvedLine =
+              validMarketLine !== null
+                ? validMarketLine
+                : selSpread !== null
+                ? selSpread
+                : extractLineValue(null, rawSelLabel, String(mObj.description ?? mObj.marketName ?? mObj.name ?? ""));
 
             const mStatus = String(mObj.status ?? "").toUpperCase();
             const sStatus = String(sObj.status ?? "").toUpperCase();
@@ -261,10 +385,30 @@ function extractMatchesFromAnyJson(
               mStatus === "SUSPENDED" ||
               sStatus === "SUSPENDED";
 
+            let finalSelection = selName;
+            let finalLine = resolvedLine;
+            if (mKey === "SPREAD") {
+              const lowerRaw = rawSelLabel.toLowerCase();
+              const isHomeSide =
+                selName === "HOME" ||
+                (homeTeam.length > 1 && lowerRaw.includes(homeTeam.toLowerCase()));
+              const isAwaySide =
+                selName === "AWAY" ||
+                (awayTeam.length > 1 && lowerRaw.includes(awayTeam.toLowerCase()));
+              if (isHomeSide && !isAwaySide) {
+                finalSelection = "HOME";
+              } else if (isAwaySide && !isHomeSide) {
+                finalSelection = "AWAY";
+                if (typeof resolvedLine === "number" && Number.isFinite(resolvedLine)) {
+                  finalLine = -resolvedLine;
+                }
+              }
+            }
+
             parsedMarkets.push({
               marketKey: mKey,
-              selection: selName,
-              line: Number.isFinite(line as number) ? line : null,
+              selection: finalSelection,
+              line: finalLine !== null && Number.isFinite(finalLine) ? finalLine : null,
               odds: Number(price.toFixed(2)),
               siblingOdds: validPrices,
               isSuspended: isSusp,
@@ -276,11 +420,13 @@ function extractMatchesFromAnyJson(
       if (parsedMarkets.length > 0 || feed.mode === "LIVE") {
         // Key outMap by canonical rawIdStr so one event ID can never repeat across sports
         const existing = outMap.get(rawIdStr);
-        const mergedMarkets = existing
-          ? parsedMarkets.length > 0
-            ? [...existing.markets, ...parsedMarkets]
-            : existing.markets
-          : parsedMarkets;
+        const mergedMarkets = pairOverUnderMarkets(
+          existing
+            ? parsedMarkets.length > 0
+              ? [...existing.markets, ...parsedMarkets]
+              : existing.markets
+            : parsedMarkets
+        );
 
         let homeScore = Number(obj.homeScore ?? 0) || 0;
         let awayScore = Number(obj.awayScore ?? 0) || 0;
@@ -319,18 +465,14 @@ function extractMatchesFromAnyJson(
             ? new Date(rawKickoff).toISOString()
             : existing?.kickoffAt ?? new Date().toISOString();
 
-        const kickoffMs = Date.parse(kickoffAt);
-        const startedRecently =
-          !Number.isNaN(kickoffMs) &&
-          kickoffMs <= Date.now() &&
-          Date.now() - kickoffMs <= 3.5 * 60 * 60 * 1000;
+        const explicitLiveFlag = Boolean(obj.isLive || obj.inPlay || obj.live || obj.isInPlay);
         const hasLiveSignal =
           feed.mode === "LIVE" ||
-          Boolean(obj.isLive || obj.inPlay || obj.live || obj.isInPlay) ||
+          existing?.status === "LIVE" ||
+          explicitLiveFlag ||
           Boolean(matchClock) ||
           homeScore > 0 ||
-          awayScore > 0 ||
-          startedRecently;
+          awayScore > 0;
 
         const status: NormalizedIngestMatch["status"] =
           obj.settled === true
@@ -370,23 +512,27 @@ function extractMatchesFromAnyJson(
 
 async function syncToOvrline(matches: NormalizedIngestMatch[]) {
   if (matches.length === 0) return;
-  const capped = matches.slice(0, 150);
-  try {
-    const res = await fetch(INGEST_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(INGEST_SECRET ? { "x-ingest-secret": INGEST_SECRET } : {}),
-      },
-      body: JSON.stringify({ matches: capped }),
-    });
-    const text = await res.text();
-    console.log(
-      `[${new Date().toLocaleTimeString()}] Synced ${capped.length}/${matches.length} unique Playveer matches (${res.status}) ->`,
-      text.slice(0, 180)
-    );
-  } catch (err) {
-    console.warn(`[${new Date().toLocaleTimeString()}] Sync failed (check port 3000):`, (err as Error).message);
+  const chunkSize = 100;
+  for (let i = 0; i < matches.length; i += chunkSize) {
+    const batch = matches.slice(i, i + chunkSize);
+    try {
+      const res = await fetch(INGEST_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(INGEST_SECRET ? { "x-ingest-secret": INGEST_SECRET } : {}),
+        },
+        body: JSON.stringify({ matches: batch }),
+      });
+      const text = await res.text();
+      console.log(
+        `[${new Date().toLocaleTimeString()}] Synced batch ${i + 1}-${i + batch.length}/${matches.length} (${res.status}) ->`,
+        text.slice(0, 180)
+      );
+    } catch (err) {
+      console.warn(`[${new Date().toLocaleTimeString()}] Sync failed (check port 3000):`, (err as Error).message);
+      break;
+    }
   }
 }
 
@@ -415,28 +561,55 @@ async function runCollector() {
     }
   });
 
-  console.log(`[Playveer Collector] Initialized ${PLAYVEER_FEEDS.length} sport feeds.`);
+  const liveFeeds = PLAYVEER_FEEDS.filter((f) => f.mode === "LIVE");
+  const prematchFeeds = PLAYVEER_FEEDS.filter((f) => f.mode === "NS");
+  let lastPrematchSweepAt = 0;
+
+  console.log(
+    `[Playveer Collector] Initialized ${liveFeeds.length} LIVE feeds (fast loop) + ${prematchFeeds.length} NS feeds (60s sweep).`
+  );
 
   while (true) {
     cycleMatches.clear();
 
-    for (const feed of PLAYVEER_FEEDS) {
+    // 1. Fast in-play sweep across all LIVE sport feeds
+    for (const feed of liveFeeds) {
       activeFeed = feed;
       try {
-        await page.goto(feed.url, { waitUntil: "domcontentloaded", timeout: 15000 });
-        await page.waitForTimeout(feed.mode === "LIVE" ? 2400 : 1400);
+        await page.goto(feed.url, { waitUntil: "domcontentloaded", timeout: 12000 });
+        await page.waitForTimeout(1600);
       } catch {
-        console.warn(`[Playveer Collector] Timeout/nav warning on ${feed.url}`);
+        console.warn(`[Playveer Collector] LIVE nav warning on ${feed.url}`);
       }
     }
 
-    const batch = Array.from(cycleMatches.values());
-    console.log(`[Playveer Collector] Cycle captured ${batch.length} unique matches with markets.`);
-    if (batch.length > 0) {
-      await syncToOvrline(batch);
+    const liveBatch = Array.from(cycleMatches.values());
+    if (liveBatch.length > 0) {
+      console.log(`[Playveer Collector] LIVE sweep captured ${liveBatch.length} active matches.`);
+      await syncToOvrline(liveBatch);
     }
 
-    await page.waitForTimeout(25000);
+    // 2. Pre-match (NS) sweep every 60 seconds
+    if (Date.now() - lastPrematchSweepAt >= 60_000) {
+      cycleMatches.clear();
+      for (const feed of prematchFeeds) {
+        activeFeed = feed;
+        try {
+          await page.goto(feed.url, { waitUntil: "domcontentloaded", timeout: 15000 });
+          await page.waitForTimeout(1300);
+        } catch {
+          console.warn(`[Playveer Collector] NS nav warning on ${feed.url}`);
+        }
+      }
+      const nsBatch = Array.from(cycleMatches.values());
+      console.log(`[Playveer Collector] NS sweep captured ${nsBatch.length} upcoming matches.`);
+      if (nsBatch.length > 0) {
+        await syncToOvrline(nsBatch);
+      }
+      lastPrematchSweepAt = Date.now();
+    }
+
+    await page.waitForTimeout(4000);
   }
 }
 

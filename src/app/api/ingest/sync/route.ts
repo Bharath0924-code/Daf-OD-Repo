@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { isSrlMatch } from "@/lib/srlFilter";
 import { computeNoVigProb } from "@/lib/predictionEngine";
 import { archiveSettledMatchOdds, settleCompletedMatch } from "@/lib/settlementEngine";
@@ -71,65 +71,73 @@ export async function POST(req: NextRequest) {
   }
 
   const dedupedByEvent = new Map<string, IngestMatchPayload>();
+  function isExcludedEgameOrSrl(item: IngestMatchPayload): boolean {
+  const hay = `${item.sport ?? ""} ${item.league ?? ""} ${item.homeTeam ?? ""} ${item.awayTeam ?? ""}`;
+  if (/\([^)]+\)/.test(item.homeTeam ?? "") || /\([^)]+\)/.test(item.awayTeam ?? "")) {
+    return true;
+  }
+  return /\b(srl|simulated|virtual|esoccer|efootball|ebasketball|ecricket|esports|esportsbattle|eadriatic|electronic\s+leagues|quantum\s+cricket|yodha\s+premier|gt\s+sports\s+league|valhalla|valkyrie|volta|bots|cyber|super\s+over)\b/i.test(
+    hay
+  );
+}
+
   for (const item of rawMatches) {
-    if (!item?.id || isSrlMatch(item)) continue;
+    if (!item?.id || isSrlMatch(item) || isExcludedEgameOrSrl(item)) continue;
     const key = item.dafabetEventId ? `ev_${item.dafabetEventId}` : item.id;
     const prev = dedupedByEvent.get(key);
     if (!prev || (item.markets?.length ?? 0) >= (prev.markets?.length ?? 0)) {
       dedupedByEvent.set(key, item);
     }
   }
+  const dedupedByFixture = new Map<string, IngestMatchPayload>();
+  for (const item of dedupedByEvent.values()) {
+    const sportNorm = item.sport.trim().toLowerCase();
+    const homeNorm = item.homeTeam.trim().toLowerCase();
+    const awayNorm = item.awayTeam.trim().toLowerCase();
+    const fixtureKey = `${sportNorm}|${homeNorm}|${awayNorm}|${item.kickoffAt}`;
+    const prev = dedupedByFixture.get(fixtureKey);
+    if (!prev || (item.markets?.length ?? 0) >= (prev.markets?.length ?? 0)) {
+      dedupedByFixture.set(fixtureKey, {
+        ...item,
+        sport: sportNorm,
+        homeTeam: item.homeTeam.trim(),
+        awayTeam: item.awayTeam.trim(),
+      });
+    }
+  }
 
-  const matches = Array.from(dedupedByEvent.values());
+  const matches = Array.from(dedupedByFixture.values());
   const nowIso = new Date().toISOString();
+
+  const mapMatchRow = (item: IngestMatchPayload, hasEventId: boolean) => ({
+    id: item.id,
+    sport: item.sport,
+    league: item.league,
+    country: item.country ?? null,
+    home_team: item.homeTeam,
+    away_team: item.awayTeam,
+    kickoff_at: item.kickoffAt,
+    status: item.status,
+    match_clock: item.matchClock ?? null,
+    home_score: item.homeScore ?? 0,
+    away_score: item.awayScore ?? 0,
+    ht_home_score: item.htHomeScore ?? null,
+    ht_away_score: item.htAwayScore ?? null,
+    dafabet_event_id: hasEventId ? item.dafabetEventId : null,
+    sofascore_event_id: item.sofascoreEventId ?? null,
+    espn_event_id: item.espnEventId ?? null,
+    last_odds_at: item.markets && item.markets.length > 0 ? nowIso : undefined,
+    last_score_at: item.status !== "NS" ? nowIso : undefined,
+    updated_at: nowIso,
+  });
 
   const withEventId = matches
     .filter((item) => Boolean(item.dafabetEventId))
-    .map((item) => ({
-      id: item.id,
-      sport: item.sport.toLowerCase(),
-      league: item.league,
-      country: item.country ?? null,
-      home_team: item.homeTeam,
-      away_team: item.awayTeam,
-      kickoff_at: item.kickoffAt,
-      status: item.status,
-      match_clock: item.matchClock ?? null,
-      home_score: item.homeScore ?? 0,
-      away_score: item.awayScore ?? 0,
-      ht_home_score: item.htHomeScore ?? null,
-      ht_away_score: item.htAwayScore ?? null,
-      dafabet_event_id: item.dafabetEventId,
-      sofascore_event_id: item.sofascoreEventId ?? null,
-      espn_event_id: item.espnEventId ?? null,
-      last_odds_at: item.markets && item.markets.length > 0 ? nowIso : undefined,
-      last_score_at: nowIso,
-      updated_at: nowIso,
-    }));
+    .map((item) => mapMatchRow(item, true));
 
   const withoutEventId = matches
     .filter((item) => !item.dafabetEventId)
-    .map((item) => ({
-      id: item.id,
-      sport: item.sport.toLowerCase(),
-      league: item.league,
-      country: item.country ?? null,
-      home_team: item.homeTeam,
-      away_team: item.awayTeam,
-      kickoff_at: item.kickoffAt,
-      status: item.status,
-      match_clock: item.matchClock ?? null,
-      home_score: item.homeScore ?? 0,
-      away_score: item.awayScore ?? 0,
-      ht_home_score: item.htHomeScore ?? null,
-      ht_away_score: item.htAwayScore ?? null,
-      dafabet_event_id: null,
-      sofascore_event_id: item.sofascoreEventId ?? null,
-      espn_event_id: item.espnEventId ?? null,
-      last_odds_at: item.markets && item.markets.length > 0 ? nowIso : undefined,
-      last_score_at: nowIso,
-      updated_at: nowIso,
-    }));
+    .map((item) => mapMatchRow(item, false));
 
   let upstreamUnhealthy = false;
   let upsertedCount = 0;
@@ -144,6 +152,12 @@ export async function POST(req: NextRequest) {
         upstreamUnhealthy = true;
         await new Promise((r) => setTimeout(r, 1500));
         break;
+      }
+      for (const row of chunk) {
+        const { error: rowErr } = await serverSupabase
+          .from("matches")
+          .upsert(row, { onConflict: "dafabet_event_id" });
+        if (rowErr) console.error('[ingest/sync] row upsert error:', rowErr.message, row.id, row.dafabet_event_id); else upsertedCount += 1;
       }
     } else {
       upsertedCount += chunk.length;
@@ -161,40 +175,165 @@ export async function POST(req: NextRequest) {
           await new Promise((r) => setTimeout(r, 1500));
           break;
         }
+        for (const row of chunk) {
+          const { error: rowErr } = await serverSupabase
+            .from("matches")
+            .upsert(row, { onConflict: "id" });
+          if (rowErr) console.error('[ingest/sync] row upsert error:', rowErr.message, row.id, row.dafabet_event_id); else upsertedCount += 1;
+        }
       } else {
         upsertedCount += chunk.length;
       }
       await new Promise((r) => setTimeout(r, 250));
     }
   }
+  const FULL_MATCH_TOTAL_KEYS = new Set([
+    "TOTALS",
+    "OU_1.5",
+    "OU_2.5",
+    "OU_3.5",
+    "TOTAL_POINTS",
+    "TOTAL_GAMES",
+    "1ST_INN_TOTAL_RUNS",
+  ]);
 
   if (!upstreamUnhealthy) {
-    const liveTickRows: Record<string, unknown>[] = [];
+    const prematchMap = new Map<string, Record<string, unknown>>();
+    const liveTickMap = new Map<string, Record<string, unknown>>();
+
     for (const item of matches) {
       if (!item.markets || item.markets.length === 0) continue;
-      if (item.status === "LIVE" || item.status === "HT") {
-        const sport = item.sport.toLowerCase();
-        for (const m of item.markets.slice(0, 8)) {
-          liveTickRows.push({
+      const sport = item.sport.toLowerCase();
+
+      for (const m of item.markets) {
+        if (m.isSuspended) continue;
+        if (!FULL_MATCH_TOTAL_KEYS.has(m.marketKey)) continue;
+
+        const clean = m.selection.trim();
+        const parsedSel = clean.match(/^(OVER|UNDER)(?:\s+([0-9]+(?:\.[0-9]+)?))?$/i);
+        if (!parsedSel) continue;
+
+        const outcomeName = /^OVER$/i.test(parsedSel[1]) ? "Over" : "Under";
+        const point =
+          typeof m.line === "number" && Number.isFinite(m.line)
+            ? m.line
+            : parsedSel[2] !== undefined
+            ? Number(parsedSel[2])
+            : NaN;
+        if (!Number.isFinite(point)) continue;
+
+        const dedupKey = `${item.id}|${outcomeName}|${point}`;
+
+        if (item.status === "NS") {
+          prematchMap.set(dedupKey, {
             match_id: item.id,
             sport,
-            market_key: m.marketKey,
-            selection: m.selection,
-            line: m.line ?? null,
-            live_odds: m.odds,
-            no_vig_prob: computeNoVigProb(m.odds, m.siblingOdds),
-            is_suspended: Boolean(m.isSuspended),
-            match_clock: item.matchClock ?? null,
-            score_snapshot: `${item.homeScore ?? 0}-${item.awayScore ?? 0}`,
-            recorded_at: nowIso,
+            home_team: item.homeTeam,
+            away_team: item.awayTeam,
+            commence_time: item.kickoffAt,
+            bookmaker: item.resultSource || "playveer",
+            outcome_name: outcomeName,
+            point,
+            odds: m.odds,
+            fetched_at: nowIso,
+          });
+        } else if (item.status === "LIVE" || item.status === "HT") {
+          const parsedMin = parseInt(String(item.matchClock ?? "").replace(/\D+/g, ""), 10);
+          liveTickMap.set(dedupKey, {
+            match_id: item.id,
+            sport,
+            home_team: item.homeTeam,
+            away_team: item.awayTeam,
+            commence_time: item.kickoffAt,
+            match_minute: Number.isFinite(parsedMin) ? parsedMin : null,
+            current_home_goals: item.homeScore ?? 0,
+            current_away_goals: item.awayScore ?? 0,
+            bookmaker: item.resultSource || "playveer",
+            outcome_name: outcomeName,
+            point,
+            odds: m.odds,
+            fetched_at: nowIso,
           });
         }
       }
     }
 
-    for (const chunk of chunkArray(liveTickRows.slice(0, 150), 75)) {
+    const pairedMarketMap = new Map<string, Record<string, unknown>>();
+    const liveMarketTicks: Record<string, unknown>[] = [];
+
+    for (const item of matches) {
+      if (!item.markets || item.markets.length === 0) continue;
+      const sport = item.sport.toLowerCase();
+      for (const m of item.markets) {
+        const lineVal = typeof m.line === "number" && Number.isFinite(m.line) ? m.line : 0;
+        const mKey = String(m.marketKey || "MATCH_WINNER").toUpperCase();
+
+        if (item.status === "NS") {
+          const groupKey = `${item.id}|${mKey}|${lineVal}`;
+          const existingRow = pairedMarketMap.get(groupKey);
+          const outcomes = ((existingRow?.outcomes as Record<string, number>) ?? {});
+          outcomes[m.selection] = m.odds;
+          pairedMarketMap.set(groupKey, {
+            match_id: item.id,
+            sport,
+            market_key: mKey,
+            line: lineVal,
+            outcomes,
+            is_suspended: Boolean(m.isSuspended),
+            updated_at: nowIso,
+          });
+        } else if (item.status === "LIVE" || item.status === "HT") {
+          liveMarketTicks.push({
+            match_id: item.id,
+            sport,
+            market_key: mKey,
+            line: lineVal,
+            outcomes: { [m.selection]: m.odds },
+            is_suspended: Boolean(m.isSuspended),
+            match_clock: item.matchClock ?? null,
+            home_score: item.homeScore ?? 0,
+            away_score: item.awayScore ?? 0,
+            captured_at: nowIso,
+          });
+        }
+      }
+    }
+
+    for (const chunk of chunkArray(Array.from(pairedMarketMap.values()).slice(0, 300), 75)) {
+      const { error } = await serverSupabase
+        .from("match_markets")
+        .upsert(chunk, { onConflict: "match_id,market_key,line" });
+      if (error) {
+        console.error("[ingest/sync] match_markets upsert error:", error.message);
+        break;
+      }
+    }
+
+    for (const chunk of chunkArray(liveMarketTicks.slice(0, 200), 75)) {
       const { error } = await serverSupabase.from("live_odds_ticks").insert(chunk);
-      if (error) break;
+      if (error) {
+        console.warn("[ingest/sync] live_odds_ticks insert warning:", error.message);
+        break;
+      }
+    }
+
+    for (const chunk of chunkArray(Array.from(prematchMap.values()).slice(0, 150), 75)) {
+      const { error } = await serverSupabase
+        .from("prematch_totals")
+        .upsert(chunk, { onConflict: "match_id,outcome_name,point", ignoreDuplicates: true });
+      if (error) {
+        console.error("[ingest/sync] prematch_totals upsert error:", error.message);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+
+    for (const chunk of chunkArray(Array.from(liveTickMap.values()).slice(0, 150), 75)) {
+      const { error } = await serverSupabase.from("live_totals_ticks").insert(chunk);
+      if (error) {
+        console.error("[ingest/sync] live_totals_ticks insert error:", error.message);
+        break;
+      }
       await new Promise((r) => setTimeout(r, 150));
     }
   }
@@ -226,7 +365,7 @@ export async function POST(req: NextRequest) {
         // Ignore if optional settlement tables are not present
       }
     }
-  }
+
 
   return NextResponse.json({
     ok: !upstreamUnhealthy,
@@ -235,4 +374,5 @@ export async function POST(req: NextRequest) {
     settledMatches: settledCount,
     upstreamUnhealthy,
   });
+}
 }
