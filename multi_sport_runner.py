@@ -1,4 +1,4 @@
-﻿from dotenv import load_dotenv
+from dotenv import load_dotenv
 from pathlib import Path
 
 for env_file in (".env", ".env.local"):
@@ -478,13 +478,13 @@ def collect_multi_sport():
     for m in raw_markets:
         parse_selected_market(m, events_by_id, market_to_event, captured, fetched_at)
 
-    deduped = {(r["match_id"], r["outcome_name"], r["point"], r["odds"]): r for r in captured}
+    deduped = {(r["match_id"], r["outcome_name"], r["point"]): r for r in captured}
     rows = list(deduped.values())
     print(f"[{fetched_at}] UI Sports events: {len(events_by_id)} | Selected market rows: {len(rows)}")
 
     if rows:
         supabase.table("prematch_totals").upsert(
-            rows, on_conflict="match_id,bookmaker,outcome_name,point,odds", ignore_duplicates=True
+            rows, on_conflict="match_id,outcome_name,point", ignore_duplicates=True
         ).execute()
 
         live_ticks = [

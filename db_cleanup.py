@@ -158,7 +158,7 @@ def main() -> int:
     prune_older_than(
         sb,
         "sent_prediction_alerts",
-        ["sent_at", "created_at", "updated_at", "commence_time"],
+        ["created_at", "updated_at", "sent_at", "commence_time"],
         cutoff_iso,
         dry_run=dry_run,
     )
