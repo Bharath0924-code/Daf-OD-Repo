@@ -210,14 +210,14 @@ export async function getSharedFeedSnapshot(options: {
   let settledRes: { data?: Record<string, unknown>[] | null } = { data: [] };
   try {
     const [p, l, c, s] = await withTimeout(Promise.all([
-    serverSupabase.from("pre_match_odds").select("*").in("match_id", matchIds),
+    serverSupabase?.from("pre_match_odds").select("*").in("match_id", matchIds),
     serverSupabase
       .from("live_odds_ticks")
       .select("*")
       .in("match_id", matchIds)
       .order("recorded_at", { ascending: false })
       .limit(2000),
-    serverSupabase.from("market_calibration_stats").select("*"),
+    serverSupabase?.from("market_calibration_stats").select("*"),
     options.mode === "live-feed"
       ? serverSupabase
           .from("settled_winning_markets")

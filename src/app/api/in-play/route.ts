@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-function getServerSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+function getServerSupabase(): SupabaseClient<any> | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
 export async function GET() {
   try {
     const supabase = getServerSupabase();
+    if (!supabase) {
+      return NextResponse.json({ ok: true, matches: [], ticks: [] });
+    }
 
     const { data: liveRows, error: liveErr } = await supabase
       .from("matches")
@@ -25,13 +29,24 @@ export async function GET() {
     }
 
     const { data: tickRows } = await supabase
-      .from("live_odds_ticks").select("*")
+      .from("live_odds_ticks")
+      .select("*")
       .limit(1000);
+
+    let ticks = Array.isArray(tickRows) ? tickRows : [];
+    if (ticks.length === 0) {
+      const { data: fallbackTicks } = await supabase
+        .from("live_totals_ticks")
+        .select("*")
+        .order("fetched_at", { ascending: false })
+        .limit(1000);
+      if (Array.isArray(fallbackTicks)) ticks = fallbackTicks;
+    }
 
     return NextResponse.json({
       ok: true,
       matches: liveRows ?? [],
-      ticks: tickRows ?? [],
+      ticks,
     });
   } catch (err) {
     return NextResponse.json(
