@@ -163,7 +163,7 @@ export function PulseTicker({
                 key={`${ev.lineKey}-${idx}`}
                 type="button"
                 onClick={() => onSelectLine(ev.lineKey)}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/90 hover:bg-neutral-100 text-[11px] text-neutral-800 whitespace-nowrap transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-800/95 hover:bg-neutral-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] text-neutral-800 dark:text-slate-100 whitespace-nowrap transition cursor-pointer"
               >
                 <span
                   className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
@@ -307,7 +307,7 @@ function UpcomingPickCard({
 
   return (
     <div
-      className={`rounded-xl bg-white border p-2.5 space-y-2 transition ${
+      className={`rounded-xl bg-white dark:bg-slate-900/95 text-slate-900 dark:text-slate-100 border-[#cbd5e1] dark:border-slate-700/80 p-2.5 space-y-2 transition ${
         selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-[#cbd5e1] hover:border-neutral-400"
       }`}
     >
@@ -431,7 +431,7 @@ function UpcomingPickCard({
       {whyOpen && (
         <div className="rounded-lg bg-[#f8fafc] border border-[#e2e8f0] p-2.5 text-xs text-neutral-700">
           {pick.decisionScore && (
-            <div className="mb-2 grid grid-cols-2 gap-1 rounded-lg bg-white border border-[#cbd5e1] p-2 font-mono text-[11px] text-neutral-800">
+            <div className="mb-2 grid grid-cols-2 gap-1 rounded-lg bg-white dark:bg-slate-950/80 border border-[#cbd5e1] dark:border-slate-700/80 p-2 font-mono text-[11px] text-neutral-800 dark:text-slate-200">
               <span>Score {pick.decisionScore.totalScore}/100</span>
               <span>Value: {pick.decisionScore.valueScore}/35</span>
               <span>Momentum: {pick.decisionScore.momentumScore}/25</span>
@@ -588,8 +588,8 @@ export function DayBoard({
       onClick={() => setMode(m)}
       className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
         mode === m
-          ? "bg-neutral-900 text-white border-neutral-900"
-          : "bg-white text-neutral-800 border-[#cbd5e1] hover:bg-neutral-100"
+          ? "bg-neutral-900 dark:bg-emerald-600 text-white border-neutral-900 dark:border-emerald-500"
+          : "bg-white dark:bg-slate-900 text-neutral-800 dark:text-slate-200 border-[#cbd5e1] dark:border-slate-700 hover:bg-neutral-100 dark:hover:bg-slate-800"
       }`}
     >
       {label}
@@ -694,7 +694,7 @@ export function DayBoard({
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer ${
                     windowHours === h
                       ? "bg-emerald-700 text-white border-emerald-700"
-                      : "bg-white text-neutral-800 border-[#cbd5e1] hover:bg-neutral-100"
+                      : "bg-white dark:bg-slate-900 text-neutral-800 dark:text-slate-200 border-[#cbd5e1] dark:border-slate-700 hover:bg-neutral-100 dark:hover:bg-slate-800"
                   }`}
                 >
                   Next {h}H ({countFor(h)})
@@ -715,8 +715,8 @@ export function DayBoard({
                 onClick={() => setMinConfidence(c)}
                 className={`px-2 py-1 rounded-lg border font-bold cursor-pointer ${
                   minConfidence === c
-                    ? "bg-neutral-900 text-white border-neutral-900"
-                    : "bg-white text-neutral-700 border-[#cbd5e1]"
+                    ? "bg-neutral-900 dark:bg-emerald-600 text-white border-neutral-900 dark:border-emerald-500"
+                    : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-[#cbd5e1] dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
                 {c === 0 ? "Any conf" : `${c}+`}
@@ -724,7 +724,7 @@ export function DayBoard({
             ))}
             {mode === "UPCOMING" && (
               <>
-                <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#cbd5e1] cursor-pointer">
+                <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-[#cbd5e1] dark:border-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showWatch}
@@ -733,7 +733,7 @@ export function DayBoard({
                   />
                   <span>Include Unmatched</span>
                 </label>
-                <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#cbd5e1]">
+                <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-[#cbd5e1] dark:border-slate-700">
                   <span className="text-neutral-600">Sort</span>
                   <select
                     value={sortKey}
@@ -767,13 +767,13 @@ export function DayBoard({
         )}
 
         {!marketSupported ? (
-          <div className="rounded-xl bg-white border border-[#cbd5e1] p-6 text-center text-xs text-neutral-600">
+          <div className="rounded-xl bg-white dark:bg-slate-900/90 border border-[#cbd5e1] dark:border-slate-700/80 p-6 text-center text-xs text-neutral-600 dark:text-slate-300">
             Day Board signals focus on Over/Under totals markets. Switch market filter to <strong>All Markets</strong> or <strong>Over / Under</strong> to view picks.
           </div>
         ) : loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-36 rounded-xl bg-white border border-[#e2e8f0] animate-pulse" />
+              <div key={n} className="h-36 rounded-xl bg-white dark:bg-slate-900/80 border border-[#e2e8f0] dark:border-slate-800 animate-pulse" />
             ))}
           </div>
         ) : mode === "PRE_ACCA" ? (
@@ -794,7 +794,7 @@ export function DayBoard({
               ))}
             </div>
           ) : (
-            <div className="rounded-xl bg-white border border-[#cbd5e1] p-6 text-center space-y-2">
+            <div className="rounded-xl bg-white dark:bg-slate-900/90 border border-[#cbd5e1] dark:border-slate-700/80 p-6 text-center space-y-2">
               <p className="text-xs font-bold text-neutral-900">
                 No pre-match or in-play fixtures matched stored winning odds in the Next {windowHours}H window yet.
               </p>
@@ -817,7 +817,7 @@ export function DayBoard({
             {shownLive.map((lp) => (
               <div
                 key={lp.id}
-                className={`rounded-xl bg-white border p-3 space-y-2 ${
+                className={`rounded-xl bg-white dark:bg-slate-900/95 text-slate-900 dark:text-slate-100 border-[#cbd5e1] dark:border-slate-700/80 p-3 space-y-2 ${
                   selectedLineKey === lp.lineKey ? "border-neutral-900 ring-1 ring-neutral-900" : "border-[#cbd5e1]"
                 }`}
               >
@@ -863,7 +863,7 @@ export function DayBoard({
             ))}
           </div>
         ) : (
-          <div className="rounded-xl bg-white border border-[#cbd5e1] p-6 text-center text-xs text-neutral-600">
+          <div className="rounded-xl bg-white dark:bg-slate-900/90 border border-[#cbd5e1] dark:border-slate-700/80 p-6 text-center text-xs text-neutral-600 dark:text-slate-300">
             No active live predictions under current filters.
           </div>
         )}
