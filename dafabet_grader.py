@@ -32,13 +32,27 @@ ESPN_SCOREBOARD_FEEDS = [
     "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.4/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.5/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.2/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/ger.2/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.2/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/fra.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/fra.2/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/ned.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/por.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/sau.1/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/aus.1/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/irn.1/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/ind.1/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard",
     "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa.conf/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/scoreboard",
+    "https://site.api.espn.com/apis/site/v2/sports/tennis/wta/scoreboard",
 ]
 
 SOFASCORE_HEADERS = {
@@ -84,47 +98,93 @@ def teams_match(db_home: str, db_away: str, feed_home: str, feed_away: str) -> b
     return bool(h1 & h2) and bool(a1 & a2)
 
 
+def _extract_espn_competitors(ev: dict) -> list[dict]:
+    comps = (ev.get("competitions") or [{}])[0].get("competitors") or []
+    if comps:
+        return comps
+    for grp in ev.get("groupings") or []:
+        g_comps = (grp.get("competitions") or [{}])[0].get("competitors") or []
+        if g_comps:
+            return g_comps
+    return []
+
+
+def _parse_espn_score(comp: dict) -> int:
+    raw = comp.get("score")
+    if isinstance(raw, (int, float)):
+        return int(raw)
+    if isinstance(raw, str) and raw.strip():
+        token = raw.strip().split()[0]
+        try:
+            return int(float(token))
+        except ValueError:
+            pass
+    linescores = comp.get("linescores") or []
+    if linescores:
+        sets_won = sum(1 for s in linescores if isinstance(s, dict) and s.get("winner") is True)
+        if sets_won > 0:
+            return sets_won
+    return 1 if comp.get("winner") is True else 0
+
+
 def fetch_espn_scores() -> list[dict]:
     matches = []
     seen_ids = set()
+    now_utc = datetime.now(timezone.utc)
+    date_params = [
+        "",
+        f"?dates={(now_utc - timedelta(days=1)).strftime('%Y%m%d')}",
+        f"?dates={now_utc.strftime('%Y%m%d')}",
+    ]
 
-    for url in ESPN_SCOREBOARD_FEEDS:
-        try:
-            resp = requests.get(url, timeout=15)
-            if resp.status_code != 200:
+    for base_url in ESPN_SCOREBOARD_FEEDS:
+        sport_tag = base_url.split("/sports/")[1].split("/")[0] if "/sports/" in base_url else "unknown"
+        target_urls = [f"{base_url}{dp}" for dp in date_params] if "/all/" in base_url else [base_url]
+        for url in target_urls:
+            try:
+                resp = requests.get(url, timeout=15)
+                if resp.status_code != 200:
+                    continue
+                payload = resp.json()
+                league_name = ((payload.get("leagues") or [{}])[0].get("name") or sport_tag)
+                for ev in payload.get("events", []):
+                    eid = f"{sport_tag}:{ev.get('id')}"
+                    if eid in seen_ids:
+                        continue
+                    seen_ids.add(eid)
+
+                    status_obj = ev.get("status", {}).get("type", {})
+                    state = status_obj.get("state")
+                    completed = bool(status_obj.get("completed", False))
+                    clock = ev.get("status", {}).get("displayClock", "") or status_obj.get("shortDetail", "")
+
+                    if state not in ("in", "post") and not completed:
+                        continue
+
+                    comps = _extract_espn_competitors(ev)
+                    home = next((c for c in comps if c.get("homeAway") == "home"), comps[0] if len(comps) > 0 else None)
+                    away = next((c for c in comps if c.get("homeAway") == "away"), comps[1] if len(comps) > 1 else None)
+                    if home and away:
+                        home_name = (home.get("team") or {}).get("displayName") or (home.get("athlete") or {}).get("displayName") or ""
+                        away_name = (away.get("team") or {}).get("displayName") or (away.get("athlete") or {}).get("displayName") or ""
+                        if not home_name or not away_name:
+                            continue
+                        matches.append({
+                            "source": "ESPN",
+                            "sport": sport_tag,
+                            "league": league_name,
+                            "start_time": ev.get("date", ""),
+                            "home": home_name,
+                            "away": away_name,
+                            "home_goals": _parse_espn_score(home),
+                            "away_goals": _parse_espn_score(away),
+                            "completed": completed or state == "post",
+                            "clock": clock,
+                        })
+            except Exception:
                 continue
-            for ev in resp.json().get("events", []):
-                eid = ev.get("id")
-                if eid in seen_ids:
-                    continue
-                seen_ids.add(eid)
-
-                status_obj = ev.get("status", {}).get("type", {})
-                state = status_obj.get("state")
-                completed = bool(status_obj.get("completed", False))
-                clock = ev.get("status", {}).get("displayClock", "")
-
-                if state not in ("in", "post") and not completed:
-                    continue
-
-                comps = ev.get("competitions", [{}])[0].get("competitors", [])
-                home = next((c for c in comps if c.get("homeAway") == "home"), None)
-                away = next((c for c in comps if c.get("homeAway") == "away"), None)
-                if home and away:
-                    matches.append({
-                        "source": "ESPN",
-                        "home": home["team"]["displayName"],
-                        "away": away["team"]["displayName"],
-                        "home_goals": int(home.get("score") or 0),
-                        "away_goals": int(away.get("score") or 0),
-                        "completed": completed or state == "post",
-                        "clock": clock,
-                    })
-        except Exception:
-            continue
 
     return matches
-
 
 def parse_sofascore_events(events: list, out_list: list, seen_ids: set):
     for ev in events or []:
@@ -170,43 +230,14 @@ def fetch_sofascore_scores() -> list[dict]:
         for d in dates_to_check
     ]
 
+    from sofascore_client import fetch_sofascore_json_batch
+
     matches = []
     seen_ids = set()
-    blocked = False
-
+    payloads = fetch_sofascore_json_batch(urls, warmup_url="https://www.sofascore.com/")
     for url in urls:
-        try:
-            resp = requests.get(url, headers=SOFASCORE_HEADERS, timeout=15)
-            if resp.status_code == 200:
-                parse_sofascore_events(resp.json().get("events", []), matches, seen_ids)
-            elif resp.status_code in (403, 429):
-                blocked = True
-                break
-        except Exception:
-            blocked = True
-            break
-
-    if blocked and not matches:
-        try:
-            from playwright.sync_api import sync_playwright
-
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
-                context = browser.new_context(
-                    user_agent=SOFASCORE_HEADERS["User-Agent"],
-                    locale="en-IN",
-                )
-                page = context.new_page()
-                for url in urls:
-                    try:
-                        api_resp = page.request.get(url, headers=SOFASCORE_HEADERS, timeout=15000)
-                        if api_resp.status == 200:
-                            parse_sofascore_events(api_resp.json().get("events", []), matches, seen_ids)
-                    except Exception:
-                        pass
-                browser.close()
-        except Exception:
-            pass
+        data = payloads.get(url) or {}
+        parse_sofascore_events(data.get("events", []), matches, seen_ids)
 
     return matches
 

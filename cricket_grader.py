@@ -67,6 +67,106 @@ def extract_runs(score_obj: dict | None) -> int | None:
     return None
 
 
+def _fetch_espn_cricket_events(now: datetime) -> list[dict]:
+    events: list[dict] = []
+    seen_espn: set[str] = set()
+    for offset in (0, -1, -2):
+        d_str = (now + timedelta(days=offset)).strftime("%Y%m%d")
+        url = f"https://site.api.espn.com/apis/site/v2/sports/cricket/scoreboard?dates={d_str}"
+        try:
+            resp = requests.get(url, timeout=20)
+            if not resp.ok:
+                continue
+            for ev in resp.json().get("events") or []:
+                eid = str(ev.get("id") or "")
+                if not eid or eid in seen_espn:
+                    continue
+                status_type = ev.get("status", {}).get("type", {})
+                state = str(status_type.get("state") or "").lower()
+                completed = bool(status_type.get("completed", False))
+                if state != "post" and not completed:
+                    continue
+                comps = (ev.get("competitions") or [{}])[0].get("competitors") or []
+                home = next((c for c in comps if c.get("homeAway") == "home"), comps[0] if len(comps) > 0 else None)
+                away = next((c for c in comps if c.get("homeAway") == "away"), comps[1] if len(comps) > 1 else None)
+                if not home or not away:
+                    continue
+                winner_code = None
+                if home.get("winner") is True:
+                    winner_code = 1
+                elif away.get("winner") is True:
+                    winner_code = 2
+                note = str(status_type.get("detail") or status_type.get("description") or ev.get("name") or "")
+                seen_espn.add(eid)
+                events.append({
+                    "id": f"espn-{eid}",
+                    "homeTeam": {"name": (home.get("team") or {}).get("displayName", "")},
+                    "awayTeam": {"name": (away.get("team") or {}).get("displayName", "")},
+                    "winnerCode": winner_code,
+                    "homeScore": {"display": str(home.get("score") or "")},
+                    "awayScore": {"display": str(away.get("score") or "")},
+                    "note": note,
+                })
+        except Exception as exc:
+            print(f"[cricket_grader] ESPN cricket fetch error ({d_str}): {exc}")
+    return events
+
+
+def _fetch_cricketdata_events() -> list[dict]:
+    api_key = os.getenv("CRICKETDATA_API_KEY", "").strip()
+    if not api_key:
+        return []
+    events: list[dict] = []
+    seen_cd: set[str] = set()
+    url = f"https://api.cricapi.com/v1/currentMatches?apikey={api_key}&offset=0"
+    try:
+        resp = requests.get(url, timeout=20)
+        if not resp.ok:
+            return []
+        payload = resp.json()
+        for m in payload.get("data") or []:
+            mid = str(m.get("id") or "")
+            if not mid or mid in seen_cd:
+                continue
+            if not m.get("matchEnded"):
+                continue
+            teams = m.get("teams") or []
+            if len(teams) < 2:
+                continue
+            home_name, away_name = str(teams[0]), str(teams[1])
+            status_text = str(m.get("status") or "")
+            status_low = status_text.lower()
+            winner_code = None
+            if home_name.lower() in status_low and "won" in status_low:
+                winner_code = 1
+            elif away_name.lower() in status_low and "won" in status_low:
+                winner_code = 2
+
+            h_runs = 0
+            a_runs = 0
+            for sc in m.get("score") or []:
+                inning = str(sc.get("inning") or "").lower()
+                runs = int(sc.get("r") or 0)
+                if home_name.lower() in inning:
+                    h_runs += runs
+                elif away_name.lower() in inning:
+                    a_runs += runs
+
+            seen_cd.add(mid)
+            events.append({
+                "id": f"cricdata-{mid}",
+                "homeTeam": {"name": home_name},
+                "awayTeam": {"name": away_name},
+                "winnerCode": winner_code,
+                "homeScore": {"current": h_runs} if h_runs > 0 else {},
+                "awayScore": {"current": a_runs} if a_runs > 0 else {},
+                "note": status_text,
+            })
+    except Exception as exc:
+        print(f"[cricket_grader] CricketData fetch error: {exc}")
+    return events
+
+
 def fetch_finished_cricket_events() -> list[dict]:
     seen_ids: set[int] = set()
     finished: list[dict] = []
@@ -91,6 +191,9 @@ def fetch_finished_cricket_events() -> list[dict]:
                         finished.append(ev)
             except Exception as exc:
                 print(f"[cricket_grader] Error fetching {day_str}{suffix}: {exc}")
+    cd_finished = _fetch_cricketdata_events()
+    if cd_finished:
+        finished.extend(cd_finished)
     return finished
 
 
