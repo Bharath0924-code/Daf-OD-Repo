@@ -936,8 +936,8 @@ export function InPlayBoard({
 
           {/* Expandable / Collapsible Live Games List */}
           {loading && all.length === 0 ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3, 4].map((n) => (
+            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 items-start gap-2.5">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div
                   key={n}
                   className="h-20 rounded-xl bg-white dark:bg-slate-900 border border-[#e2e8f0] dark:border-slate-800 animate-pulse"
@@ -945,7 +945,7 @@ export function InPlayBoard({
               ))}
             </div>
           ) : groupedGames.length > 0 ? (
-            <div className="space-y-2.5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 items-start gap-2.5">
               {groupedGames.map((g) => (
                 <ExpandableGameRow
                   key={g.gameId}
