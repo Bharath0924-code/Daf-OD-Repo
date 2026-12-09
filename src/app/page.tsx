@@ -747,9 +747,10 @@ export default function SportsbookTerminalPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("ovrline_ui_font_scale", uiFontScale);
-      const factor = uiFontScale === "TINY" ? 0.85 : uiFontScale === "BIG" ? 1.02 : 0.92;
-      (document.documentElement.style as unknown as { zoom?: string }).zoom = String(factor);
-    }
+      const px = uiFontScale === "TINY" ? "13px" : uiFontScale === "BIG" ? "15px" : "14px";
+      (document.documentElement.style as unknown as { zoom?: string }).zoom = "";
+      document.documentElement.style.fontSize = px;
+    } catch {}
   }, [uiFontScale]);
 
   useEffect(() => {
@@ -2910,7 +2911,7 @@ const latestTickMs = useMemo(() => {
                     A
                   </button>
                   <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono font-extrabold text-slate-700 whitespace-nowrap">
-                    {uiFontScale === "TINY" ? "85%" : uiFontScale === "BIG" ? "102%" : "92%"}
+                    {uiFontScale === "TINY" ? "90%" : uiFontScale === "BIG" ? "108%" : "100%"}
                   </span>
                 </div>
               </div>
@@ -3597,7 +3598,7 @@ const latestTickMs = useMemo(() => {
 )}
       </header>
 
-<div className="flex-1 max-w-[1720px] w-full mx-auto px-4 pb-6">
+<div className="flex-1 w-full max-w-none mx-auto px-3 sm:px-5 pb-6">
           {(activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && (() => {
             const resolvePredictionBadge = (edgePct: number, oddsVal: number) => {
               if (edgePct <= -5 || oddsVal < 1.25) {
