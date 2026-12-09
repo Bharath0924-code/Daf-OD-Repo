@@ -181,12 +181,92 @@ export function buildLiveFeedModel(input: {
     const goals = score ? Number(score.totalGoals) : null;
     const football = isFootball(sport);
 
+    const leagueStr = String(first.league || score?.leagueName || "").trim();
+    const normStr = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const leagueNorm = normStr(leagueStr);
+
+    const isDistinctTeam = (candidate: string | null | undefined, otherNorms: Set<string>) => {
+      const c = String(candidate || "").trim();
+      if (!c) return false;
+      const cn = normStr(c);
+      if (!cn || cn === leagueNorm) return false;
+      if (/^(team\s*[ab12]|home|away|draw|over|under|match winner)$/i.test(c)) return false;
+      return !otherNorms.has(cn);
+    };
+
+    const distinctOutcomes: string[] = [];
+    const seenOutcomeNorms = new Set<string>();
+    for (const l of ls) {
+      const oc = String(l.outcome_name || "").trim();
+      if (!oc || /^(over|under)(\s|$)/i.test(oc) || /^match winner$/i.test(oc)) continue;
+      const on = normStr(oc);
+      if (!on || on === leagueNorm || seenOutcomeNorms.has(on)) continue;
+      seenOutcomeNorms.add(on);
+      distinctOutcomes.push(oc);
+    }
+
+    const scoreHome = String(score?.homeTeam || "").trim();
+    const scoreAway = String(score?.awayTeam || "").trim();
+    const rawHome = String(first.home_team || "").trim();
+    const rawAway = String(first.away_team || "").trim();
+
+    let resolvedHome = "";
+    let resolvedAway = "";
+    const usedTeamNorms = new Set<string>();
+
+    if (scoreHome && scoreAway && normStr(scoreHome) !== normStr(scoreAway)) {
+      resolvedHome = scoreHome;
+      resolvedAway = scoreAway;
+    } else if (rawHome && rawAway && normStr(rawHome) !== normStr(rawAway)) {
+      resolvedHome = rawHome;
+      resolvedAway = rawAway;
+    } else {
+      if (isDistinctTeam(scoreHome, usedTeamNorms)) {
+        resolvedHome = scoreHome;
+        usedTeamNorms.add(normStr(scoreHome));
+      } else if (isDistinctTeam(rawHome, usedTeamNorms)) {
+        resolvedHome = rawHome;
+        usedTeamNorms.add(normStr(rawHome));
+      } else if (distinctOutcomes[0]) {
+        resolvedHome = distinctOutcomes[0];
+        usedTeamNorms.add(normStr(distinctOutcomes[0]));
+      } else {
+        resolvedHome = rawHome || scoreHome;
+      }
+
+      if (isDistinctTeam(scoreAway, usedTeamNorms)) {
+        resolvedAway = scoreAway;
+        usedTeamNorms.add(normStr(scoreAway));
+      } else if (isDistinctTeam(rawAway, usedTeamNorms)) {
+        resolvedAway = rawAway;
+        usedTeamNorms.add(normStr(rawAway));
+      } else {
+        const nextOutcome = distinctOutcomes.find((oc) => !usedTeamNorms.has(normStr(oc)));
+        if (nextOutcome) {
+          resolvedAway = nextOutcome;
+          usedTeamNorms.add(normStr(nextOutcome));
+        } else {
+          resolvedAway = rawAway && normStr(rawAway) !== normStr(resolvedHome) ? rawAway : "";
+        }
+      }
+    }
+
     const markets: LiveGameMarket[] = ls
-      .map((l) => {
-        const side: "Over" | "Under" = String(l.outcome_name).toLowerCase().startsWith("u") ? "Under" : "Over";
+      .map((l, mIdx) => {
+        const rawOutcome = String(l.outcome_name || "").trim();
+        const side: "Over" | "Under" = rawOutcome.toLowerCase().startsWith("u") ? "Under" : "Over";
         const point = l.point === undefined || l.point === null ? null : Number(l.point);
         const odds = Number(l.curr_odds);
         const mv = l.float_move_pct === undefined || l.float_move_pct === null ? null : Number(l.float_move_pct);
+        const isOuOutcome = /^(over|under)(\s|$)/i.test(rawOutcome) || point !== null;
+        const resolvedLabel =
+          rawOutcome && !isOuOutcome && normStr(rawOutcome) !== leagueNorm
+            ? rawOutcome
+            : !isOuOutcome && mIdx === 0 && resolvedHome
+              ? resolvedHome
+              : !isOuOutcome && mIdx === 1 && resolvedAway
+                ? resolvedAway
+                : `${side} ${point ?? ""}`.trim();
         const pattern =
           football && point !== null && minute !== null && goals !== null && Number.isFinite(odds)
             ? estimateLivePattern(patternIndex, {
@@ -200,8 +280,8 @@ export function buildLiveFeedModel(input: {
               })
             : null;
         return {
-          key: l.key ?? `${id}|${side}|${point}`,
-          label: `${side} ${point ?? ""}`.trim(),
+          key: l.key ?? `${id}|${side}|${point}|${mIdx}`,
+          label: resolvedLabel,
           side,
           point,
           odds,
@@ -231,8 +311,8 @@ export function buildLiveFeedModel(input: {
       id,
       sport,
       league: first.league || score?.leagueName || "",
-      home: first.home_team,
-      away: first.away_team,
+      home: resolvedHome,
+      away: resolvedAway,
       lane,
       clock: score ? (score.state === "pre" ? (detail || "PRE") : score.isCompleted ? "FT" : detail || "LIVE") : fresh ? "LIVE" : "Feed dropped",
       minute,

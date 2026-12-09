@@ -2,6 +2,7 @@
 import { isSrlMatch } from "@/lib/srlFilter";
 import { DAFABET_SPORT_MARKETS, normalizeDafabetMarket } from "@/lib/dafabetMarketNormalizer";
 import { LiveFeedBoard } from "@/components/LiveFeedBoard";
+import { InPlayBoard } from "@/components/InPlayBoard";
 import { isOverUnderMarket, filterOverUnder } from "@/lib/marketFilter";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { downloadOddsHistoryCsv, downloadSettledResultsCsv } from "@/lib/exportCsv";
@@ -723,6 +724,34 @@ export default function SportsbookTerminalPage() {
   } | null>(null);
   const [liveTierFilter, setLiveTierFilter] = useState<"ALL" | "STRONG" | "VALUE" | "HOLD" | "AVOID">("ALL");
   const [loadingData, setLoadingData] = useState(false);
+  const [uiFontScale, setUiFontScale] = useState<"TINY" | "SMALL_90" | "BIG">(() => {
+    if (typeof window === "undefined") return "SMALL_90";
+    const saved = window.localStorage.getItem("ovrline_ui_font_scale");
+    return saved === "TINY" || saved === "SMALL_90" || saved === "BIG" ? saved : "SMALL_90";
+  });
+  const [liveDateLabel, setLiveDateLabel] = useState<string>("-- --- • --:--:-- -- IST");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("ovrline_ui_font_scale", uiFontScale);
+      const factor = uiFontScale === "TINY" ? 0.85 : uiFontScale === "BIG" ? 1.02 : 0.92;
+      (document.documentElement.style as unknown as { zoom?: string }).zoom = String(factor);
+    }
+  }, [uiFontScale]);
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      const shortDate = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+      const t = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+      const s = String(now.getSeconds()).padStart(2, "0");
+      const timeWithSec = t.replace(/\s?(AM|PM)/i, (_, mer) => `:${s} ${mer.toLowerCase()}`);
+      setLiveDateLabel(`${shortDate} • ${timeWithSec} IST`);
+    };
+    updateClock();
+    const id = window.setInterval(updateClock, 30000);
+    return () => window.clearInterval(id);
+  }, []);
   const [autoSync, setAutoSync] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -2499,7 +2528,7 @@ const latestTickMs = useMemo(() => {
 
   if (!authReady) {
     return (
-      <div className={`${canvasBg} items-center justify-center`}>
+      <div className={`${canvasBg} min-h-screen w-full flex items-center justify-center`}>
         <div className="px-4 py-2 rounded-full bg-[#f8fafc] border border-[#cbd5e1] text-xs font-medium text-neutral-800 shadow-xs">
           Initializing Dream Quantam session...
         </div>
@@ -2509,7 +2538,7 @@ const latestTickMs = useMemo(() => {
 
   if (!userEmail || mfaRequired) {
     return (
-      <div className={`${canvasBg} items-center justify-center p-4`}>
+      <div className={`${canvasBg} min-h-screen w-full flex flex-col items-center justify-center p-4`}>
         <div className="w-full max-w-md rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-7 shadow-lg">
           <div className="flex items-center gap-1.5 mb-2">
             <div className="p-2 rounded-xl bg-[#eef2f6] border border-[#cbd5e1]">
@@ -2661,67 +2690,115 @@ const latestTickMs = useMemo(() => {
           </div>
 
           <div className="relative flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full">
-            <button
-              onClick={() => setAutoSync((v) => !v)}
-              className={`h-7 px-2 rounded-lg border text-[10px] font-mono font-semibold inline-flex items-center transition whitespace-nowrap ${
-                autoSync
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                  : "bg-[#f1f5f9] border-[#cbd5e1] text-neutral-600"
-              }`}
-            >
-              60s Sync: {autoSync ? "ON" : "OFF"}
-            </button>
+            <div id="ovrline-header-stack" className="flex flex-col items-end gap-1.5">
+              {/* Line 1: Date first, then A A A + screen zoom indicator */}
+              <div className="flex items-center gap-1.5 flex-nowrap">
+                <div className="h-7 px-2.5 rounded-lg bg-[#e0f2fe] border border-sky-300 text-[11px] font-mono font-extrabold text-slate-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span>{liveDateLabel}</span>
+                </div>
 
-            <button
-              onClick={fetchMarketData}
-              className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
-            >
-              <IconRefresh spinning={loadingData} />
-              Sync
-            </button>
+                <div id="ovrline-aaa-controls" className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#cbd5e1] p-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    title="Tiny A (Compact 85% view)"
+                    onClick={() => setUiFontScale("TINY")}
+                    className={`px-2 py-0.5 rounded-md font-sans font-bold leading-none text-[11px] cursor-pointer transition ${
+                      uiFontScale === "TINY" ? "bg-emerald-600 text-white" : "text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    A
+                  </button>
+                  <button
+                    type="button"
+                    title="Middle A (92% view)"
+                    onClick={() => setUiFontScale("SMALL_90")}
+                    className={`px-2 py-0.5 rounded-md font-sans font-extrabold leading-none text-[13px] cursor-pointer transition ${
+                      uiFontScale === "SMALL_90" ? "bg-emerald-600 text-white" : "text-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    A
+                  </button>
+                  <button
+                    type="button"
+                    title="Big A (Larger 102% view)"
+                    onClick={() => setUiFontScale("BIG")}
+                    className={`px-2 py-0.5 rounded-md font-sans font-extrabold leading-none text-[16px] cursor-pointer transition ${
+                      uiFontScale === "BIG" ? "bg-emerald-600 text-white" : "text-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    A
+                  </button>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono font-extrabold text-slate-700 whitespace-nowrap">
+                    {uiFontScale === "TINY" ? "85%" : uiFontScale === "BIG" ? "102%" : "92%"}
+                  </span>
+                </div>
+              </div>
 
-            {/* Light / Dark Theme Toggle (Symbol Only) */}
-            <button
-              type="button"
-              onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
-              aria-label={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
-              title={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
-              className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${themeMode === "dark" ? "bg-[#0f172a] hover:bg-[#1e293b] border-white/25 text-white" : "bg-white hover:bg-[#f1f5f9] border-[#cbd5e1] text-neutral-900"}`}
-            >
-              {themeMode === "dark" ? (
-                <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              {/* Line 2: 60s Sync + Sync + Theme toggle */}
+              <div className="flex items-center gap-1.5 flex-nowrap">
+                <button
+                  onClick={() => setAutoSync((v) => !v)}
+                  className={`h-7 px-2 rounded-lg border text-[10px] font-mono font-semibold inline-flex items-center transition whitespace-nowrap ${
+                    autoSync
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                      : "bg-[#f1f5f9] border-[#cbd5e1] text-neutral-600"
+                  }`}
+                >
+                  60s Sync: {autoSync ? "ON" : "OFF"}
+                </button>
+
+                <button
+                  onClick={fetchMarketData}
+                  className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
+                >
+                  <IconRefresh spinning={loadingData} />
+                  Sync
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
+                  aria-label={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
+                  title={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
+                  className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${themeMode === "dark" ? "bg-[#0f172a] hover:bg-[#1e293b] border-white/25 text-white" : "bg-white hover:bg-[#f1f5f9] border-[#cbd5e1] text-neutral-900"}`}
+                >
+                  {themeMode === "dark" ? (
+                    <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                  ) : (
+                    <svg className="w-3.5 h-3.5 text-neutral-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+
+              {/* Line 3: Slightly larger Profile row */}
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                aria-expanded={profileMenuOpen}
+                className="h-11 inline-flex items-center gap-3 rounded-xl bg-[#0b1118] hover:bg-[#131d29] text-white border border-amber-400/70 px-3.5 shadow-xs transition cursor-pointer shrink-0"
+                title="Open Profile, Exports & Terminal Controls"
+              >
+                <span className="h-7 w-7 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-[#0b1118] font-extrabold text-[11px] flex items-center justify-center">
+                  BK
+                </span>
+                <span className="hidden sm:flex flex-col items-start leading-none text-left">
+                  <span className="text-xs font-extrabold text-amber-100">Bharath</span>
+                  <span className="text-[10px] font-mono font-semibold text-amber-400">PRO TERMINAL</span>
+                </span>
+                {/* 3-line hamburger icon */}
+                <svg className="w-4 h-4 text-amber-300 ml-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <line x1="4" y1="6" x2="20" y2="6" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <line x1="4" y1="18" x2="20" y2="18" />
                 </svg>
-              ) : (
-                <svg className="w-3.5 h-3.5 text-neutral-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                </svg>
-              )}
-            </button>
-
-            {/* Profile + 3-Line Menu Trigger */}
-            <button
-              type="button"
-              onClick={() => setProfileMenuOpen((prev) => !prev)}
-              aria-expanded={profileMenuOpen}
-              className="h-9 inline-flex items-center gap-2.5 rounded-xl bg-[#0b1118] hover:bg-[#131d29] text-white border border-amber-400/60 px-3 shadow-xs transition cursor-pointer shrink-0"
-              title="Open Profile, Exports & Terminal Controls"
-            >
-              <span className="h-6 w-6 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-[#0b1118] font-extrabold text-[11px] flex items-center justify-center">
-                BK
-              </span>
-              <span className="hidden sm:flex flex-col items-start leading-none text-left">
-                <span className="text-[11px] font-bold text-amber-100">Bharath</span>
-                <span className="text-[9px] font-mono text-amber-400/90">PRO TERMINAL</span>
-              </span>
-              {/* 3-line hamburger icon */}
-              <svg className="w-4 h-4 text-amber-300 ml-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <line x1="4" y1="6" x2="20" y2="6" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="18" x2="20" y2="18" />
-              </svg>
-            </button>
+              </button>
+            </div>
 
             {/* Dropdown Drawer */}
             {profileMenuOpen && (
@@ -3484,20 +3561,35 @@ const latestTickMs = useMemo(() => {
                 item.lf.home_team,
                 item.lf.away_team
               );
-              const { clock, score } = getLiveClockAndScore(
+              const liveMeta = getLiveClockAndScore(
                 item.lf.match_id,
                 item.lf.home_team,
                 item.lf.away_team
               );
+              const clock = liveMeta.clock;
+              const score = liveMeta.score;
               const pairKey = `${normTeam(item.lf.home_team)}__${normTeam(item.lf.away_team)}`;
               seenPairs.add(pairKey);
+              const rawHome = String(item.lf.home_team || "").trim();
+              const rawAway = String(item.lf.away_team || "").trim();
+              const outcomeText = String(item.lf.outcome_name || "").trim();
+              const resolvedHome =
+                rawHome && rawAway && normTeam(rawHome) !== normTeam(rawAway)
+                  ? rawHome
+                  : outcomeText || rawHome;
+              const resolvedAway =
+                rawHome && rawAway && normTeam(rawHome) !== normTeam(rawAway)
+                  ? rawAway
+                  : rawAway && normTeam(rawAway) !== normTeam(resolvedHome)
+                    ? rawAway
+                    : "";
               allUniqueGames.push({
                 id: mKey,
                 matchId: String(item.lf.match_id || mKey),
                 sport: sp,
                 league: String(item.lf.league || ""),
-                homeTeam: String(item.lf.home_team || ""),
-                awayTeam: String(item.lf.away_team || ""),
+                homeTeam: resolvedHome,
+                awayTeam: resolvedAway,
                 lineKey: String(item.lf.key || ""),
                 marketTag: formatGameMarketTag(
                   (item.lf as { market_type?: string }).market_type,
@@ -3543,10 +3635,87 @@ const latestTickMs = useMemo(() => {
               });
             }
 
-            const scopedInPlayGames =
-              inPlaySport === "ALL"
-                ? allUniqueGames
-                : allUniqueGames.filter((g) => g.sport === inPlaySport);
+            const scopedInPlayGames: Array<{
+              id: string;
+              matchId: string;
+              sport: SportFilter;
+              league: string;
+              homeTeam: string;
+              awayTeam: string;
+              lineKey: string;
+              marketTag: string;
+              odds: number;
+              point: number;
+              edgePct: number;
+              clock: string | null;
+              score: string | null;
+            }> = [];
+
+            const seenSelectionKeys = new Set<string>();
+            for (let i = 0; i < liveTrackerItems.length; i++) {
+              const item = liveTrackerItems[i];
+              if (
+                !matchesSelectedMarket(
+                  selectedMarket,
+                  (item.lf as { market_type?: string }).market_type,
+                  item.lf.outcome_name,
+                  item.lf.point
+                )
+              ) {
+                continue;
+              }
+              const sp = resolveItemSport(
+                (item.lf as { sport?: string }).sport,
+                item.lf.league,
+                item.lf.home_team,
+                item.lf.away_team
+              );
+                            const oddsVal = Number(item.lf.curr_odds || 0);
+              if (!Number.isFinite(oddsVal) || oddsVal <= 1.01) continue;
+
+              const { clock, score } = getLiveClockAndScore(
+                item.lf.match_id,
+                item.lf.home_team,
+                item.lf.away_team
+              );
+              const tag = formatGameMarketTag(
+                (item.lf as { market_type?: string }).market_type,
+                item.lf.outcome_name,
+                item.lf.point
+              );
+              const selKey = `${normTeam(item.lf.home_team)}__${normTeam(item.lf.away_team)}__${tag.toLowerCase()}__${oddsVal}`;
+              if (seenSelectionKeys.has(selKey)) continue;
+              seenSelectionKeys.add(selKey);
+
+              const rawHome = String(item.lf.home_team || "").trim();
+              const rawAway = String(item.lf.away_team || "").trim();
+              const outcomeText = String(item.lf.outcome_name || "").trim();
+              const resolvedHome =
+                rawHome && rawAway && normTeam(rawHome) !== normTeam(rawAway)
+                  ? rawHome
+                  : outcomeText || rawHome;
+              const resolvedAway =
+                rawHome && rawAway && normTeam(rawHome) !== normTeam(rawAway)
+                  ? rawAway
+                  : rawAway && normTeam(rawAway) !== normTeam(resolvedHome)
+                    ? rawAway
+                    : "";
+              scopedInPlayGames.push({
+                id: String(item.lf.key || `${item.lf.match_id || i}-${i}`),
+                matchId: String(item.lf.match_id || `${normTeam(item.lf.home_team)}__${normTeam(item.lf.away_team)}`),
+                sport: sp,
+                league: String(item.lf.league || ""),
+                homeTeam: resolvedHome,
+                awayTeam: resolvedAway,
+                lineKey: String(item.lf.key || ""),
+                marketTag: tag,
+                odds: oddsVal,
+                point: Number(item.lf.point ?? 0),
+                edgePct: Number(item.lf.edge_pct || 0),
+                clock,
+                score,
+              });
+            }
 
             const buildGameMarkets = (game: (typeof allUniqueGames)[number]) => {
               const sameMatchLines = allFeatures.filter(
@@ -3633,6 +3802,27 @@ const latestTickMs = useMemo(() => {
                 )}
               </div>
             );
+
+      if (activeTab === "IN_PLAY") {
+        const filteredInPlayFeatures =
+          inPlaySport === "ALL"
+            ? allFeatures
+            : allFeatures.filter((f: any) => String(f?.sport ?? "").toUpperCase() === inPlaySport);
+        const inPlayDesktopModel = buildDesktopLiveFeedModel(filteredInPlayFeatures, nowMs || Date.now());
+        return (
+          <div className="mt-2">
+            <InPlayBoard
+              model={inPlayDesktopModel}
+              inPlayGames={scopedInPlayGames}
+              selectedSport={inPlaySport}
+              selectedMarket={selectedMarket}
+              configuredMarkets={getAvailableMarketsForSport(inPlaySport as SportFilter)}
+              scoresLoaded={liveScores.length}
+              loading={loadingData}
+            />
+          </div>
+        );
+      }
 
       if (activeTab === "LIVE_FEED") {
         const allGamesForStrip =
