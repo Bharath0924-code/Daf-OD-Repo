@@ -47,11 +47,11 @@ SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
 DAFABET_PROXY = os.getenv("DAFABET_PROXY")
 
-raw_urls = os.getenv(
-    "DAFABET_SPORTS_URLS",
+from dafabet_feed_client import get_dafabet_urls
+
+TARGET_URLS = get_dafabet_urls("prematch") or [
     "https://sports.playveer.com/in/sports/240-FOOT"
-)
-TARGET_URLS = [u.strip() for u in raw_urls.split(",") if u.strip()]
+]
 
 supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 

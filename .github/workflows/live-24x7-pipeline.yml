@@ -59,4 +59,9 @@ jobs:
           ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          DAFABET_SPORTS_URLS: ${{ secrets.DAFABET_SPORTS_URLS }}
+          DAFABET_LIVE_URLS: ${{ secrets.DAFABET_LIVE_URLS }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
+          OVRLINE_API_BASE_URL: ${{ secrets.OVRLINE_API_BASE_URL }}
         run: python cloud_pipeline_once.py
+
