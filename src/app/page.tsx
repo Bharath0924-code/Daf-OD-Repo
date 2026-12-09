@@ -2972,21 +2972,21 @@ const latestTickMs = useMemo(() => {
                   className="fixed inset-0 z-40"
                   onClick={() => setProfileMenuOpen(false)}
                 />
-                <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl bg-white border border-[#cbd5e1] shadow-xl p-3.5 text-left space-y-3">
+                <div className="absolute right-0 top-11 z-50 w-[328px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white border border-[#cbd5e1] shadow-xl text-left top-[calc(100%+10px)] right-0 top-full mt-2 z-50 w-[376px] max-w-[calc(100vw-1rem)] p-2 space-y-2 shadow-2xl">
                   {/* Profile Identity Header */}
-                  <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e8f0]">
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white border border-emerald-500/40 shadow-xs">
                     <div className="flex items-center gap-2.5">
                       <div className="h-9 w-9 rounded-xl bg-[#0b1118] text-amber-300 border border-amber-400/60 font-extrabold text-xs flex items-center justify-center">
                         BK
                       </div>
                       <div>
-                        <div className="text-xs font-extrabold text-neutral-950">Bharath Kumar</div>
-                        <div className="text-[10px] font-mono text-emerald-700 font-semibold">
+                        <div className="text-[13px] font-extrabold tracking-tight leading-tight text-white">Bharath Kumar</div>
+                        <div className="text-[10px] font-semibold text-emerald-300 mt-0.5">
                           Dream Quantum Pro • Active
                         </div>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-amber-900">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide whitespace-nowrap shrink-0 bg-emerald-400/20 text-emerald-200 border border-emerald-400/50">
                       {finishedMatchCount} Graded
                     </span>
                   </div>
@@ -2994,7 +2994,7 @@ const latestTickMs = useMemo(() => {
                   {/* Pipeline Health & One-Click 12H/24H Signal Export */}
                   <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700/70">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700/70 whitespace-nowrap shrink-0">
                         Pipeline &amp; DB Health
                       </span>
                       <button
@@ -3002,12 +3002,12 @@ const latestTickMs = useMemo(() => {
                         disabled={pruningDb}
                         onClick={handlePruneDatabase}
                         title="Delete rows older than 14 days in Supabase"
-                        className="px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-mono font-bold transition disabled:opacity-50 cursor-pointer"
+                        className="px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-mono font-bold transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {pruningDb ? "Pruning..." : "14d Prune Ready"}
                       </button>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 dark:text-slate-300">
+                    <div className="flex items-center justify-between gap-1.5 text-[10.5px] font-mono text-neutral-600 dark:text-slate-300">
                       <span>Active Signals: {patternAlerts.length}</span>
                       <span>
                         Feed Age: {tickAgeMinutes ?? "N/A"}{tickAgeMinutes !== null ? "m " : " "}
@@ -3047,30 +3047,30 @@ const latestTickMs = useMemo(() => {
                         setCopiedSignalsDone(true);
                         setTimeout(() => setCopiedSignalsDone(false), 1800);
                       }}
-                      className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white py-2 px-3 text-xs font-bold transition cursor-pointer"
+                      className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white py-1 px-3 text-[10.5px] font-bold transition cursor-pointer"
                     >
                       {copiedSignalsDone ? "Copied 12H/24H Signals ?" : "Copy 12H/24H Signals"}
                     </button>
                   </div>
 
                   {/* GitHub Actions 24x7 Pipeline Card */}
-                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-950/80 dark:text-indigo-200 dark:border-indigo-700/70">
+                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8.5px] font-extrabold uppercase tracking-wider border bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-950/80 dark:text-indigo-200 dark:border-indigo-700/70 whitespace-nowrap shrink-0">
                         GitHub Actions &bull; 24x7 Cron
                       </span>
                       {(() => {
                         const run = ghaStatus.latestRun;
                         if (ghaStatus.loading && !run) {
                           return (
-                            <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-mono font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-mono font-bold whitespace-nowrap shrink-0">
                               CHECKING...
                             </span>
                           );
                         }
                         if (!run) {
                           return (
-                            <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-mono font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-mono font-bold whitespace-nowrap shrink-0">
                               NO RUNS
                             </span>
                           );
@@ -3093,7 +3093,7 @@ const latestTickMs = useMemo(() => {
                       })()}
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 dark:text-slate-300">
+                    <div className="flex items-center justify-between gap-1.5 text-[10.5px] font-mono text-neutral-600 dark:text-slate-300">
                       <span>
                         {ghaStatus.latestRun
                           ? `Run #${ghaStatus.latestRun.runNumber}`
@@ -3154,7 +3154,7 @@ const latestTickMs = useMemo(() => {
                         type="button"
                         disabled={ghaStatus.dispatching}
                         onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "full" })}
-                        className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold transition cursor-pointer text-center"
+                        className="py-1 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold transition cursor-pointer text-center"
                       >
                         {ghaStatus.dispatching ? "Starting..." : "Full Run"}
                       </button>
@@ -3169,7 +3169,7 @@ const latestTickMs = useMemo(() => {
                               runId: ghaStatus.latestRun?.id,
                             })
                           }
-                          className="py-1.5 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-800 border border-rose-300 text-[10px] font-bold transition cursor-pointer text-center"
+                          className="py-1 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-800 border border-rose-300 text-[10px] font-bold transition cursor-pointer text-center"
                         >
                           ? Re-Run Failed
                         </button>
@@ -3178,7 +3178,7 @@ const latestTickMs = useMemo(() => {
                           type="button"
                           disabled={ghaStatus.dispatching}
                           onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "grade_only" })}
-                          className="py-1.5 px-2 rounded-lg bg-white dark:bg-slate-950 hover:bg-neutral-50 dark:hover:bg-slate-800 disabled:opacity-60 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 text-[10px] font-bold transition cursor-pointer text-center"
+                          className="py-1 px-2 rounded-lg bg-white dark:bg-slate-950 hover:bg-neutral-50 dark:hover:bg-slate-800 disabled:opacity-60 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 text-[10px] font-bold transition cursor-pointer text-center"
                         >
                           Grade Only
                         </button>
@@ -3187,9 +3187,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Telegram Command & Alert Bridge */}
-                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/80 dark:text-sky-200 dark:border-sky-700/70">TELEGRAM BOT BRIDGE</span>
+                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8.5px] font-extrabold uppercase tracking-wider border bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/80 dark:text-sky-200 dark:border-sky-700/70 whitespace-nowrap shrink-0">TELEGRAM BOT BRIDGE</span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
                           tgState.loading
@@ -3207,7 +3207,7 @@ const latestTickMs = useMemo(() => {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 dark:text-slate-300">
+                    <div className="flex items-center justify-between gap-1.5 text-[10.5px] font-mono text-neutral-600 dark:text-slate-300">
                       <span>Alerts: 12H/24H &amp; Steam</span>
                       <span>{tgState.latencyMs !== null ? `${tgState.latencyMs}ms` : "Bot API"}</span>
                     </div>
@@ -3223,7 +3223,7 @@ const latestTickMs = useMemo(() => {
                         type="button"
                         disabled={tgState.sending}
                         onClick={() => void dispatchTelegram("ping")}
-                        className="py-1.5 px-2 rounded-lg bg-white dark:bg-slate-950 hover:bg-neutral-50 dark:hover:bg-slate-800 disabled:opacity-60 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 text-[10px] font-bold transition cursor-pointer text-center"
+                        className="py-1 px-2 rounded-lg bg-white dark:bg-slate-950 hover:bg-neutral-50 dark:hover:bg-slate-800 disabled:opacity-60 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 text-[10px] font-bold transition cursor-pointer text-center"
                       >
                         {tgState.sending ? "Sending..." : "Ping Bot"}
                       </button>
@@ -3231,7 +3231,7 @@ const latestTickMs = useMemo(() => {
                         type="button"
                         disabled={tgState.sending}
                         onClick={() => void dispatchTelegram("signals")}
-                        className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-sky-300 border border-sky-400/50 text-[10px] font-bold transition cursor-pointer text-center"
+                        className="py-1 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-sky-300 border border-sky-400/50 text-[10px] font-bold transition cursor-pointer text-center"
                       >
                         {tgState.sending ? "Pushing..." : "Push 12H/24H"}
                       </button>
@@ -3239,15 +3239,15 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Signal Conviction Guardrail (localStorage - Zero DB Load) */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-violet-100 text-violet-900 border-violet-300 dark:bg-violet-950/80 dark:text-violet-200 dark:border-violet-700/70">SIGNAL CONVICTION FLOOR</span>
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold">
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] dark:border-slate-800 p-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8.5px] font-extrabold uppercase tracking-wider border bg-violet-100 text-violet-900 border-violet-300 dark:bg-violet-950/80 dark:text-violet-200 dark:border-violet-700/70 whitespace-nowrap shrink-0">SIGNAL CONVICTION FLOOR</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold whitespace-nowrap shrink-0">
                         {signalGuard.minWinPct > 0 ? `?${signalGuard.minWinPct}%` : "ALL"} &bull; ?{signalGuard.minSample}G
                       </span>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-[9px] font-mono uppercase text-neutral-500 dark:text-slate-400">Min Win %</span>
                         <div className="flex items-center gap-1">
@@ -3291,10 +3291,10 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* 7D Rolling Edge Snapshot (In-Memory - Zero DB Load) */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-700/70">ROLLING EDGE SNAPSHOT</span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold">
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] dark:border-slate-800 p-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8.5px] font-extrabold uppercase tracking-wider border bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-700/70 whitespace-nowrap shrink-0">ROLLING EDGE SNAPSHOT</span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold whitespace-nowrap shrink-0">
                         IN-MEMORY
                       </span>
                     </div>
@@ -3328,8 +3328,8 @@ const latestTickMs = useMemo(() => {
                         .sort((a, b) => b[1].w / (b[1].w + b[1].l) - a[1].w / (a[1].w + a[1].l))[0];
 
                       return (
-                        <div className="space-y-1 text-[11px] font-mono text-neutral-700 dark:text-slate-200">
-                          <div className="flex items-center justify-between">
+                        <div className="space-y-1 text-[10.5px] font-mono text-neutral-700 dark:text-slate-200">
+                          <div className="flex items-center justify-between gap-1.5">
                             <span>
                               Record: <strong className="text-neutral-950">{wins}W-{losses}L</strong>
                             </span>
@@ -3352,12 +3352,12 @@ const latestTickMs = useMemo(() => {
 
 
                   {/* Unique Feature 2: Quick Terminal Modes */}
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/80 dark:text-rose-200 dark:border-rose-700/70">TERMINAL CONTROLS</div>
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8.5px] font-extrabold uppercase tracking-wider border bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/80 dark:text-rose-200 dark:border-rose-700/70 whitespace-nowrap shrink-0">TERMINAL CONTROLS</div>
                     <button
                       type="button"
                       onClick={() => setSteamOnly((v) => !v)}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#f1f5f9] text-xs font-semibold text-neutral-800 transition"
+                      className="w-full flex items-center justify-between px-1.5 py-1 rounded-xl hover:bg-[#f1f5f9] text-[10.5px] font-semibold text-neutral-800 transition"
                     >
                       <span>Sharp Steam Moves Only</span>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamOnly ? "bg-emerald-100 text-emerald-900" : "bg-neutral-200 text-neutral-600 dark:text-slate-300"}`}>
@@ -3367,7 +3367,7 @@ const latestTickMs = useMemo(() => {
                     <button
                       type="button"
                       onClick={() => setSteamChime((v) => !v)}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#f1f5f9] text-xs font-semibold text-neutral-800 transition"
+                      className="w-full flex items-center justify-between px-1.5 py-1 rounded-xl hover:bg-[#f1f5f9] text-[10.5px] font-semibold text-neutral-800 transition"
                     >
                       <span>Live Steam Audio Pulse</span>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamChime ? "bg-amber-100 text-amber-900" : "bg-neutral-200 text-neutral-600 dark:text-slate-300"}`}>
@@ -3377,9 +3377,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Data Exports (Date Range + Per-Game Excel Tabs) */}
-                  <div className="pt-2 border-t border-[#e2e8f0] dark:border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between px-1">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-950/80 dark:text-teal-200 dark:border-teal-700/70">DATA EXPORTS (PER-GAME TABS)</span>
+                  <div className="pt-1.5 border-t border-[#e2e8f0] dark:border-slate-800 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5 px-1">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[8.5px] font-extrabold uppercase tracking-wider border bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-950/80 dark:text-teal-200 dark:border-teal-700/70 whitespace-nowrap shrink-0">DATA EXPORTS (PER-GAME TABS)</span>
                       {(exportFromDate || exportToDate) && (
                         <button
                           type="button"
@@ -3401,7 +3401,7 @@ const latestTickMs = useMemo(() => {
                           type="date"
                           value={exportFromDate}
                           onChange={(e) => setExportFromDate(e.target.value)}
-                          className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-neutral-900 dark:text-slate-100"
+                          className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[10.5px] text-neutral-900 dark:text-slate-100"
                         />
                       </label>
                       <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-neutral-600 dark:text-slate-300 px-0.5">
@@ -3410,7 +3410,7 @@ const latestTickMs = useMemo(() => {
                           type="date"
                           value={exportToDate}
                           onChange={(e) => setExportToDate(e.target.value)}
-                          className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-neutral-900 dark:text-slate-100"
+                          className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[10.5px] text-neutral-900 dark:text-slate-100"
                         />
                       </label>
                     </div>
@@ -3454,7 +3454,7 @@ const latestTickMs = useMemo(() => {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -3462,7 +3462,7 @@ const latestTickMs = useMemo(() => {
                           setProfileMenuOpen(false);
                           void downloadOddsHistoryWorkbook(range);
                         }}
-                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 shadow-2xs cursor-pointer text-center"
+                        className="py-1 px-1.5 rounded-xl text-[10.5px] font-bold bg-white hover:bg-neutral-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 shadow-2xs cursor-pointer text-center"
                       >
                         Odds .XLSX
                       </button>
@@ -3473,7 +3473,7 @@ const latestTickMs = useMemo(() => {
                           setProfileMenuOpen(false);
                           void downloadSettledResultsWorkbook(range);
                         }}
-                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
+                        className="py-1 px-1.5 rounded-xl text-[10.5px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
                       >
                         Results .XLSX
                       </button>
@@ -3481,14 +3481,14 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Logout at Bottom */}
-                  <div className="pt-2 border-t border-[#e2e8f0] dark:border-slate-800">
+                  <div className="pt-1.5 border-t border-[#e2e8f0] dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
                         handleLogout();
                       }}
-                      className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                      className="w-full py-1 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[10.5px] font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                     >
                       <IconLogout />
                       Logout Session
