@@ -20,3 +20,5 @@ _staged_dayboard_*/
 backups/
 *.zip
 .vercel
+
+logs/*.log
