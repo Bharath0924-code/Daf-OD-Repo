@@ -336,7 +336,7 @@ def build_single_game_telegram_card(item: dict) -> str:
     return "\n".join([
         f"{icon} <b>{item['match']}</b>",
         f"<b>{item['market_label']}</b> @ <b>{item['odds']:.2f}</b>{counter}",
-        f"Win Rate: <b>{item['win_pct']}%</b> ({item['record']}) ? Kickoff: <b>{item['hours']}h</b>",
+        f"Win Rate: <b>{item['win_pct']}%</b> ({item['record']}) \u2022 Kickoff: <b>{item['hours']}h</b>",
     ])
 
 
