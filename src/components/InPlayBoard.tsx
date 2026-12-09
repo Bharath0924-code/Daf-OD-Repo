@@ -834,15 +834,15 @@ export function InPlayBoard({
 
             {/* 2nd Row: 3 Equal Divided Parts (Left: Signals | Center: Edge Tiers | Right: View & Sort) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 items-center gap-2 pt-2 border-t border-neutral-200 dark:border-slate-800 text-[11px] font-sans">
-              {/* Part 1 (Left): Merged Signals Segment */}
-              <div className="inline-flex items-center justify-self-start rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 overflow-x-auto max-w-full">
+              {/* Part 1 (Left): Merged Signals Segment (wrapped cleanly without horizontal scrollbar) */}
+              <div className="inline-flex flex-wrap items-center justify-self-start rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700">
                 {SIGNALS.map((s) => (
                   <button
                     key={s}
                     type="button"
                     aria-pressed={signal === s}
                     onClick={() => setSignal(s)}
-                    className={`px-2.5 py-1 first:rounded-l-md last:rounded-r-md font-semibold transition-colors cursor-pointer shrink-0 ${
+                    className={`px-2 py-1 first:rounded-l-md last:rounded-r-md font-semibold transition-colors cursor-pointer ${
                       signal === s
                         ? "bg-neutral-900 dark:bg-emerald-600 text-white shadow-2xs"
                         : "text-neutral-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/70"
@@ -853,7 +853,7 @@ export function InPlayBoard({
                 ))}
               </div>
 
-              {/* Part 2 (Center): Merged Edge Tiers Segment */}
+{/* Part 2 (Center): Merged Edge Tiers Segment */}
               <div className="inline-flex items-center justify-self-start lg:justify-self-center rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700">
                 <button
                   type="button"

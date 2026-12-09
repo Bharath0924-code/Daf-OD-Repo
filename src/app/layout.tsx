@@ -29,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${cinzel.variable} ${jakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans antialiased bg-slate-100 text-slate-900">
+      <body className="min-h-dvh font-sans antialiased bg-[#e4e7ec] text-slate-900">
         {children}
       </body>
     </html>

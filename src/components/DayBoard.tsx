@@ -288,9 +288,26 @@ function UpcomingPickCard({
       : "";
   const gapPts = Number((pick.winProbPct - pick.noVigProbPct).toFixed(1));
 
+  const matchPrefix = `${pick.home} vs ${pick.away}`;
+  const cleanSide = (() => {
+    const raw = String(pick.side || "").trim();
+    if (!raw) return "";
+    const lowerRaw = raw.toLowerCase();
+    const lowerPrefix = matchPrefix.toLowerCase();
+    if (lowerRaw.startsWith(lowerPrefix)) {
+      let rest = raw.slice(matchPrefix.length).trim();
+      while (rest.startsWith("?") || rest.startsWith("?") || rest.startsWith("-")) {
+        rest = rest.slice(1).trim();
+      }
+      return rest || raw;
+    }
+    return raw;
+  })();
+  const pointDisplay = pick.point !== null && pick.point !== undefined && String(pick.point) !== "" ? ` ${pick.point}` : "";
+
   return (
     <div
-      className={`rounded-xl bg-white border p-3 space-y-2.5 transition ${
+      className={`rounded-xl bg-white border p-2.5 space-y-2 transition ${
         selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-[#cbd5e1] hover:border-neutral-400"
       }`}
     >
@@ -298,8 +315,8 @@ function UpcomingPickCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-neutral-600">
             <span className="font-bold text-neutral-800">{pick.sport}</span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">{pick.league}</span>
+            <span aria-hidden="true">?</span>
+            <span className="truncate max-w-[180px]">{pick.league}</span>
             <span className="px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-200 font-mono font-semibold text-neutral-800">
               {pick.kickoffLabel}
             </span>
@@ -320,9 +337,9 @@ function UpcomingPickCard({
         </div>
       </div>
 
-      <div className="flex items-end justify-between gap-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] px-3 py-2 font-mono">
-        <span className="text-base font-extrabold text-neutral-900 tabular-nums">
-          {pick.side} {pick.point} @ {pick.odds.toFixed(2)}
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] px-2.5 py-1.5 font-mono">
+        <span className="text-sm font-extrabold text-neutral-900 tabular-nums truncate">
+          {cleanSide}{pointDisplay} @ {pick.odds.toFixed(2)}
         </span>
         <span className="text-right leading-tight">
           <span className={`block text-sm font-bold ${pick.evPct >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
@@ -339,10 +356,10 @@ function UpcomingPickCard({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[11px] font-mono text-neutral-700 tabular-nums">
           <span>
-            Win Prob <b>{pick.winProbPct}%</b> · Win Chances <b>{pick.sampleSize > 0 ? `${pick.winProbPct}% (${pick.sampleSize}h)` : `${pick.noVigProbPct}%`}</b>
+            Model <b>{pick.winProbPct}%</b> ? Market <b>{pick.noVigProbPct}%</b>
           </span>
-          <span className={gapPts > 10 ? "text-rose-700 font-bold" : "text-neutral-700"}>
-            gap {gapPts >= 0 ? "+" : ""}
+          <span className={gapPts >= 3 ? "text-emerald-700 font-bold" : "text-neutral-700"}>
+            Edge {gapPts >= 0 ? "+" : ""}
             {gapPts} pts
           </span>
         </div>
@@ -352,7 +369,7 @@ function UpcomingPickCard({
           aria-label={`Model probability ${pick.winProbPct} percent, market probability ${pick.noVigProbPct} percent`}
         >
           <div
-            className="h-full bg-neutral-900 rounded-full"
+            className="h-full bg-emerald-600 rounded-full"
             style={{ width: `${Math.min(100, Math.max(6, pick.winProbPct))}%` }}
           />
           <div
@@ -362,21 +379,28 @@ function UpcomingPickCard({
         </div>
         <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 tabular-nums">
           <span>
-            Conf {pick.confidence} · n={pick.sampleSize}
+            Conf <b>{pick.confidence}</b> ? Sample <b>{pick.sampleSize}</b>
           </span>
-          <span>Fair {pick.fairOdds.toFixed(2)}</span>
+          <span>
+            Fair <b>{pick.fairOdds.toFixed(2)}</b>
+          </span>
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-2">
         <Sparkline values={pick.sparkline} />
-        <div className="text-xs font-mono text-neutral-800">
+        <div className="text-xs font-mono text-neutral-800 text-right">
           {stake > 0 ? (
             <span>
-              Stake <b>{formatInr(stake)}</b>
+              Stake <b>{formatInr(stake)}</b>{" "}
+              <span className="text-emerald-700 font-bold">
+                (+{formatInr(Math.round(stake * (pick.odds - 1)))})
+              </span>
             </span>
           ) : (
-            <span className="text-neutral-500">No stake</span>
+            <span className="px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[10px] font-bold text-neutral-600">
+              WATCH ONLY
+            </span>
           )}
         </div>
       </div>
@@ -384,31 +408,21 @@ function UpcomingPickCard({
       <div className="flex items-center gap-1.5 pt-1.5 border-t border-[#f1f5f9]">
         <button
           type="button"
-          onClick={() => {
-            onSelectLine(pick.lineKey);
-            document.getElementById("dq-prediction-slip")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          }}
-          className="flex-1 rounded-lg bg-neutral-900 text-white px-2 py-1.5 text-xs font-bold hover:bg-neutral-700 cursor-pointer"
-        >
-          Open slip
-        </button>
-        <button
-          type="button"
           onClick={() => setWhyOpen((v) => !v)}
           aria-expanded={whyOpen}
-          className="rounded-lg bg-[#f8fafc] border border-[#cbd5e1] px-2.5 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
+          className="flex-1 rounded-lg bg-neutral-900 text-white px-2.5 py-1.5 text-xs font-bold hover:bg-neutral-700 cursor-pointer"
         >
-          {whyOpen ? "Hide" : "Why"}
+          {whyOpen ? "Hide Analysis" : "Edge Breakdown"}
         </button>
         <button
           type="button"
           onClick={() => {
-            const text = `${pick.home} vs ${pick.away} — ${pick.side} ${pick.point} @ ${pick.odds.toFixed(2)} (EV ${pick.evPct}%, conservative ${pick.evLcbPct}%)`;
-            void navigator.clipboard?.writeText(text);
+            const summary = `${pick.home} vs ${pick.away} ? ${pick.side} ${pick.point} @ ${pick.odds.toFixed(2)} (Win ${pick.winProbPct}%, Fair ${pick.fairOdds.toFixed(2)}, EV ${pick.evPct >= 0 ? "+" : ""}${pick.evPct}%)`;
+            void navigator.clipboard?.writeText(summary);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="rounded-lg bg-[#f8fafc] border border-[#cbd5e1] px-2.5 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
+          className="rounded-lg bg-[#f8fafc] border border-[#cbd5e1] px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
         >
           {copied ? "Copied" : "Copy"}
         </button>
@@ -588,15 +602,54 @@ export function DayBoard({
   return (
     <div className="space-y-2 font-sans">
       {topSportStrip && <div className="px-1">{topSportStrip}</div>}
-      {pulseEvents.length > 0 && (
-        <div className="px-1">
-          <PulseTicker events={pulseEvents} onSelectLine={onSelectLine} onRefresh={onRefreshPulse} nextSyncSeconds={nextSyncSeconds} loading={loading} />
-        </div>
-      )}
-      <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {modeBtn("UPCOMING", `Upcoming picks (${sportFilteredPre.length})`)}
+      {(() => {
+        const seenPickKeys = new Set<string>();
+        const dedupedPre = shownPre.filter((pk) => {
+          const normLine = pk.side
+            .replace(`${pk.home} vs ${pk.away}`, "")
+            .trim();
+          const key = `${pk.home.toLowerCase()}|${pk.away.toLowerCase()}|${normLine.toLowerCase()}|${pk.point ?? ""}|${pk.odds.toFixed(2)}`;
+          if (seenPickKeys.has(key)) return false;
+          seenPickKeys.add(key);
+          return true;
+        });
+
+        const effectivePulseEvents: PulseEvent[] =
+          pulseEvents.length > 0
+            ? pulseEvents
+            : [
+                ...shownLive.slice(0, 6).map((lp) => ({
+                  id: `pulse-live-${lp.id}`,
+                  lineKey: lp.lineKey,
+                  kind: "ENTER" as const,
+                  label: lp.fixture,
+                  detail: `LIVE ${lp.side} ${lp.point} @ ${lp.odds.toFixed(2)}`,
+                })),
+                ...dedupedPre.slice(0, 8).map((pk) => {
+                  const clean = pk.side
+                    .replace(`${pk.home} vs ${pk.away}`, "")
+                    .trim();
+                  return {
+                    id: `pulse-pre-${pk.id}`,
+                    lineKey: pk.lineKey,
+                    kind: (pk.recommendation === "BACK" ? "PICK" : "STEAM") as "PICK" | "STEAM",
+                    label: `${pk.home} vs ${pk.away}`,
+                    detail: `${clean} ${pk.point ?? ""} @ ${pk.odds.toFixed(2)}`,
+                  };
+                }),
+              ];
+
+        return (
+          <>
+            {effectivePulseEvents.length > 0 && (
+              <div className="px-1">
+                <PulseTicker events={effectivePulseEvents} onSelectLine={onSelectLine} onRefresh={onRefreshPulse} nextSyncSeconds={nextSyncSeconds} loading={loading} />
+              </div>
+            )}
+            <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-3 space-y-2.5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {modeBtn("UPCOMING", `Upcoming picks (${dedupedPre.length})`)}
             {modeBtn("LIVE", `Live predictions (${shownLive.length})`)}
             <span className="w-px h-5 bg-[#cbd5e1] mx-1" aria-hidden="true" />
             {modeBtn("PRE_ACCA", "Pre-match accas")}
@@ -728,9 +781,9 @@ export function DayBoard({
         ) : mode === "LIVE_ACCA" ? (
           <DayBoardAccumulators mode="live" prePicks={shownPre} livePicks={shownLive} bankroll={bankroll} settledRows={health.settledRows} onSelectLine={onSelectLine} />
         ) : mode === "UPCOMING" ? (
-          shownPre.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {shownPre.map((pick) => (
+          dedupedPre.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {dedupedPre.map((pick) => (
                 <UpcomingPickCard
                   key={pick.id}
                   pick={pick}
@@ -838,7 +891,10 @@ export function DayBoard({
             Feed age: {health.feedAgeMinutes === null ? "unknown" : `${health.feedAgeMinutes} min`}
           </span>
         </div>
-      </div>
+            </div>
+          </>
+        );
+      })()}
     </div>
   );
 }

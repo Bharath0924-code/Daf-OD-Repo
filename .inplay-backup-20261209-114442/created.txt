@@ -1,0 +1,6 @@
+﻿src/lib/inPlayModel.ts
+src/components/InPlayBoard.tsx
+src/app/api/in-play/log/route.ts
+src/app/api/in-play/grade/route.ts
+src/app/api/health/data/route.ts
+supabase/migrations/20261208_in_play_prediction_log.sql

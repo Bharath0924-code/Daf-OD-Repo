@@ -698,6 +698,19 @@ export default function SportsbookTerminalPage() {
   const [passwordInput, setPasswordInput] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [capsLockOn, setCapsLockOn] = useState<boolean>(false);
+  const [rememberEmail, setRememberEmail] = useState<boolean>(true);
+  const [resetNotice, setResetNotice] = useState<string>("");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("ovrline_login_email");
+      if (saved && !emailInput) setEmailInput(saved);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const [nowMs, setNowMs] = useState<number>(0);
   const [ticks, setTicks] = useState<RawTick[]>([]);
@@ -1836,15 +1849,29 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   }
 
   async function handleLogout() {
-    if (userEmail) {
-      await writeAuditLog(userId, userEmail, "LOGOUT");
-    }
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    const prevEmail = userEmail;
+    const prevId = userId;
     setUserId(null);
     setUserEmail(null);
+    setMfaRequired(false);
+    setMfaFactorId(null);
+    setMfaCode("");
+    setAuthError(null);
     setSelectedLineKey(null);
+    try {
+      if (prevEmail) {
+        await writeAuditLog(prevId, prevEmail, "LOGOUT");
+      }
+    } catch {
+      // ignore audit log errors on sign out
+    }
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+    } catch {
+      // ignore remote signOut errors after local state cleared
+    }
   }
 
   const allFeatures = useMemo(
@@ -2176,10 +2203,11 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     [leagueGroups]
   );
 
-  const liveMatchCount = useMemo(
-    () => activeLiveScoresList.length,
-    [activeLiveScoresList]
-  );
+  const liveMatchCount = useMemo(() => {
+    if (!nowMs || nowMs <= 0) return activeLiveScoresList.length;
+    const modelLiveCount = buildDesktopLiveFeedModel(allFeatures, nowMs)?.counts?.LIVE ?? 0;
+    return Math.max(activeLiveScoresList.length, modelLiveCount);
+  }, [activeLiveScoresList, allFeatures, nowMs]);
 
   const finishedMatchCount = useMemo(() => {
     const ids = new Set<string>();
@@ -2234,6 +2262,47 @@ const latestTickMs = useMemo(() => {
   }, [livePredictions]);
 
   const settledTallies = useMemo(() => buildSettledTallies(gradedOutcomes), [gradedOutcomes]);
+
+  const headerWinLoss = useMemo(() => {
+    let won = 0;
+    let lost = 0;
+    for (const g of gradedOutcomes) {
+      const status = String(g.grade_status ?? "").toUpperCase();
+      if (status === "PENDING" || status === "VOID" || status === "PUSH") continue;
+      if (g.is_winner === true || status === "WIN" || status === "WON") {
+        won += 1;
+      } else if (g.is_winner === false || status === "LOSS" || status === "LOST") {
+        lost += 1;
+      }
+    }
+    const total = won + lost;
+    const accPct = total > 0 ? ((won / total) * 100).toFixed(1) : "0.0";
+    return { won, lost, accPct };
+  }, [gradedOutcomes]);
+
+  const liveLearningStats = useMemo(() => {
+    const decidedOutcomes = gradedOutcomes.filter(
+      (g) => g.grade_status === "WON" || g.grade_status === "LOST"
+    );
+    const uniqueLearnedMatches = new Set(
+      decidedOutcomes.map((g) => String(g.match_id || "").trim()).filter(Boolean)
+    );
+    const stateKeys = new Set<string>();
+    for (const g of decidedOutcomes) {
+      const oddsVal = Number(
+        (g as RawGradedOutcome & { closing_odds?: number | null }).closing_odds ?? g.winning_odds ?? 0
+      );
+      const oddsBand = oddsVal > 0 ? (Math.round(oddsVal * 10) / 10).toFixed(1) : "0.0";
+      stateKeys.add(`${g.outcome_name}|${Number(g.point).toFixed(2)}|${oddsBand}`);
+    }
+    for (const lp of livePredictions) {
+      stateKeys.add(`${lp.outcome_name}|${Number(lp.point).toFixed(2)}|${Number(lp.fair_odds ?? 0).toFixed(1)}`);
+    }
+    return {
+      patternRows: Math.max(stateKeys.size, decidedOutcomes.length),
+      learnedMatches: uniqueLearnedMatches.size,
+    };
+  }, [gradedOutcomes, livePredictions]);
 
   const boardResolveSport = (
     rawSport: string | null | undefined,
@@ -2538,84 +2607,195 @@ const latestTickMs = useMemo(() => {
 
   if (!userEmail || mfaRequired) {
     return (
-      <div className={`${canvasBg} min-h-screen w-full flex flex-col items-center justify-center p-4`}>
-        <div className="w-full max-w-md rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-7 shadow-lg">
-          <div className="flex items-center gap-1.5 mb-2">
-            <div className="p-2 rounded-xl bg-[#eef2f6] border border-[#cbd5e1]">
-              <IconShield />
+      <div className="fixed inset-0 z-50 w-screen h-dvh overflow-hidden bg-[#e4e7ec] text-neutral-900 flex items-center justify-center p-4 sm:p-6">
+        <div className="relative w-full max-w-lg rounded-3xl bg-[#f8fafc] border border-[#cbd5e1] px-8 py-9 sm:px-10 sm:py-10 shadow-xl space-y-6">
+          <span className="absolute top-5 right-5 px-2.5 py-0.5 rounded-md bg-neutral-200/80 text-neutral-700 font-mono text-[10px] font-bold tracking-wider">
+            {mfaRequired ? "MFA STEP" : "AUTH"}
+          </span>
+          <div className="space-y-3.5 text-center pt-1">
+            <div className="flex justify-center">
+              <div className="inline-flex items-center justify-center gap-3.5 rounded-2xl bg-[#0b1118] px-6 py-3.5 ring-1 ring-amber-400/75 shadow-md">
+                <img
+                  src="/dq-icon.png"
+                  alt="Dream Quantum Logo"
+                  className="h-12 w-auto object-contain shrink-0"
+                />
+                <img
+                  src="/dq-wordmark.png"
+                  alt="Dream Quantum Terminal"
+                  className="h-12 w-auto object-contain shrink-0"
+                />
+              </div>
             </div>
-            <h1 className="text-lg font-extrabold tracking-tight text-neutral-950">
-              Dream Quantum Terminal
-            </h1>
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center justify-center gap-2 text-[11px] font-mono font-bold tracking-[0.16em] text-emerald-700 uppercase">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                QUANTUM ENGINE &bull; LIVE TELEMETRY
+              </div>
+              <p className="text-[13.5px] font-medium text-neutral-600 leading-relaxed max-w-md mx-auto">
+                {mfaRequired
+                  ? "Enter the 6-digit code from your authenticator app to complete two-factor verification."
+                  : "Sign in to access live feeds, in-play edge signals, totals drift, and real-time settlements."}
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-neutral-600 mb-6">
-            {mfaRequired ? "Enter the 6-digit code from your authenticator app to complete MFA."
-              : "Sign in to access Dafabet totals, steam drift, live scores, and settlement analytics."}
-          </p>
 
           {authError && (
-            <div className="mb-4 rounded-lg bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-xs text-rose-800">
-              {authError}
+            <div
+              role="alert"
+              className="rounded-xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-xs font-medium text-rose-800 flex items-start gap-2"
+            >
+              <span className="font-mono font-bold shrink-0">!</span>
+              <span>{authError}</span>
+            </div>
+          )}
+
+          {resetNotice && (
+            <div
+              role="status"
+              className="rounded-xl bg-emerald-50 border border-emerald-300 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
+            >
+              {resetNotice}
             </div>
           )}
 
           {mfaRequired ? (
             <form onSubmit={handleVerifyMfa} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
-                  Authenticator Code (TOTP)
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-neutral-800">
+                    Authenticator Code (TOTP)
+                  </label>
+                  <span className="text-[10px] font-mono text-neutral-500">6 digits</span>
+                </div>
                 <input
                   type="text"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
                   required
+                  autoFocus
                   value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="********"
-                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm font-mono tracking-widest text-neutral-900 focus:outline-none focus:border-neutral-700"
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-center font-mono text-base tracking-[0.35em] text-neutral-900 focus:outline-none focus:border-neutral-800"
                 />
               </div>
               <button
                 type="submit"
-                disabled={authLoading}
-                className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50"
+                disabled={authLoading || mfaCode.trim().length < 6}
+                className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-3 text-[15px] transition cursor-pointer disabled:opacity-50"
               >
-                {authLoading ? "Verifying..." : "Verify 2FA Code"}
+                {authLoading ? "Verifying code..." : "Verify & Enter Terminal"}
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSignIn} className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                try {
+                  if (rememberEmail && emailInput.trim()) {
+                    window.localStorage.setItem("ovrline_login_email", emailInput.trim());
+                  } else {
+                    window.localStorage.removeItem("ovrline_login_email");
+                  }
+                } catch {
+                  // ignore storage errors
+                }
+                return handleSignIn(e);
+              }}
+              className="space-y-4"
+            >
               <div>
                 <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
                   Email
                 </label>
                 <input
                   type="email"
+                  autoComplete="email"
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="********"
-                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
+                  placeholder="name@domain.com"
+                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-4 py-3 text-[15px] text-neutral-900 focus:outline-none focus:border-neutral-800"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-neutral-800">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-[11px] font-semibold text-neutral-600 hover:text-neutral-950 cursor-pointer"
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   required
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="********"
-                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
+                  onKeyUp={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
+                  onKeyDown={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
+                  placeholder="Enter your password"
+                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-4 py-3 text-[15px] text-neutral-900 focus:outline-none focus:border-neutral-800"
                 />
+                {capsLockOn && (
+                  <p className="mt-1 text-[11px] font-mono font-semibold text-amber-700">
+                    Caps Lock is ON
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center justify-between text-xs text-neutral-600">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberEmail}
+                    onChange={(e) => setRememberEmail(e.target.checked)}
+                    className="rounded border-[#cbd5e1] text-neutral-900 focus:ring-0"
+                  />
+                  <span>Remember email on this browser</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setAuthError("");
+                    setResetNotice("");
+                    const targetEmail = emailInput.trim();
+                    if (!targetEmail) {
+                      setAuthError("Enter your email above first to receive a reset link.");
+                      return;
+                    }
+                    try {
+                      const sb = getSupabaseBrowserClient();
+                      if (!sb) {
+                        setAuthError("Supabase client is not configured.");
+                        return;
+                      }
+                      const { error } = await sb.auth.resetPasswordForEmail(targetEmail, {
+                        redirectTo: `${window.location.origin}/`,
+                      });
+                      if (error) {
+                        setAuthError(error.message);
+                      } else {
+                        setResetNotice(`Password reset link sent to ${targetEmail}.`);
+                      }
+                    } catch (err: any) {
+                      setAuthError(err?.message || "Unable to send reset email.");
+                    }
+                  }}
+                  className="font-semibold text-neutral-700 hover:text-neutral-950 underline underline-offset-2 cursor-pointer"
+                >
+                  Forgot password?
+                </button>
               </div>
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50"
+                className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-3 text-[15px] transition cursor-pointer disabled:opacity-50"
               >
                 {authLoading ? "Signing in..." : "Sign In to Terminal"}
               </button>
@@ -3327,65 +3507,55 @@ const latestTickMs = useMemo(() => {
         </div>
 
         {/* Evenly aligned second row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#e2e8f0] max-w-full">
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-0.5 text-[10px] leading-tight max-w-full">
+        <div className="flex flex-wrap items-center justify-between xl:grid xl:grid-cols-[1fr_auto_1fr] gap-2 pt-1.5 border-t border-[#e2e8f0] max-w-full">
+          <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-1 text-xs leading-none w-full sm:w-[390px] max-w-[390px] justify-self-start">
             <button
               onClick={() => setActiveTab("MARKETS")}
-              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
+              className={`h-7 px-3 flex-1 rounded-lg text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
                 activeTab === "MARKETS" ? "bg-neutral-900 text-white shadow-2xs"
-                  : "text-neutral-700 hover:text-neutral-950"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
             >
               Day Board
             </button>
             <button
               onClick={() => { setActiveTab("LIVE_FEED"); setSelectedPredictionFilter("ALL"); }}
-              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
+              className={`h-7 px-3 flex-1 rounded-lg text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
                 activeTab === "LIVE_FEED" ? "bg-rose-700 text-white shadow-2xs"
-                  : "text-neutral-700 hover:text-neutral-950"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
             >
               Live Feed ({liveMatchCount})
             </button>
             <button
               onClick={() => setActiveTab("IN_PLAY")}
-              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
+              className={`h-7 px-3 flex-1 rounded-lg text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
                 activeTab === "IN_PLAY" ? "bg-emerald-700 text-white shadow-2xs"
-                  : "text-neutral-700 hover:text-neutral-950"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
             >
               In-Play ({liveTrackerItems.length > 0 ? liveTrackerItems.length : Math.max(liveTrackerItems.length, liveScores.length)})
             </button>
-            <button
-              onClick={() => setActiveTab("RESULTS")}
-              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "RESULTS" ? "bg-amber-700 text-white shadow-2xs"
-                  : "text-neutral-700 hover:text-neutral-950"
-              }`}
-            >
-              Results ({finishedMatchCount})
-            </button>
-            <button
-              onClick={() => setActiveTab("SETTLED")}
-              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "SETTLED" ? "bg-emerald-700 text-white shadow-2xs"
-                  : "text-neutral-700 hover:text-neutral-950"
-              }`}
-            >
-              Settled ({gradedOutcomes.length})
-            </button>
-            <button
-              onClick={() => setActiveTab("GRADED")}
-              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "GRADED" ? "bg-emerald-700 text-white shadow-2xs"
-                  : "bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100"
-              }`}
-            >
-              Graded ({gradedOutcomes.length})
-            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums max-w-full">
+          <div className="hidden xl:flex items-center justify-self-center gap-2 px-3.5 h-7 rounded-full bg-slate-100 border border-[#cbd5e1] text-[11px] font-mono tabular-nums shadow-2xs">
+            <span className="text-slate-900 font-bold">
+              Total Signals: <strong className="text-sky-600 font-extrabold">{patternAlerts.length}</strong>
+            </span>
+            <span className="text-slate-400">&middot;</span>
+            <span className="text-emerald-600 font-bold">
+              Win: <strong>{headerWinLoss.won}</strong>
+            </span>
+            <span className="text-rose-600 font-bold">
+              Loss: <strong>{headerWinLoss.lost}</strong>
+            </span>
+            <span className="text-slate-400">&middot;</span>
+            <span className="text-amber-600 font-bold">
+              Accuracy - <strong>{headerWinLoss.accPct}%</strong>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center xl:justify-self-end gap-1.5 text-[11px] font-mono tabular-nums max-w-full">
             <div className="py-0.5 px-2 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1 text-[10px] whitespace-nowrap leading-tight">
               <span>Live</span>
               <span className="font-bold text-[10px] whitespace-nowrap leading-tight">{liveMatchCount}</span>
@@ -3838,6 +4008,7 @@ const latestTickMs = useMemo(() => {
           selectedSport === "ALL"
             ? allFeatures
             : allFeatures.filter((f: any) => String(f?.sport ?? "").toUpperCase() === selectedSport);
+        (globalThis as any).__OVRLINE_LIVE_SCORES__ = liveScores;
         const desktopModel = buildDesktopLiveFeedModel(filteredFeatures, nowMs || Date.now());
         return (
           <div className="mt-2 space-y-2">
@@ -3863,8 +4034,8 @@ const latestTickMs = useMemo(() => {
             <LiveFeedBoard
               model={desktopModel}
               scoresLoaded={liveScores.length}
-              patternRows={0}
-              learnedMatches={0}
+              patternRows={liveLearningStats.patternRows}
+              learnedMatches={liveLearningStats.learnedMatches}
               loading={Boolean(loadingData)}
             />
           </div>
@@ -4129,23 +4300,43 @@ function renderSharedSportStrip(opts: {
   );
 }
 function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
-  const safeFeatures = Array.isArray(features) ? features.filter((f) => !isSrlMatch(f)) : [];
+  const isEsportRow = (row: any): boolean => {
+    const raw = String(row?.sport ?? row?.sport_key ?? row?.sport_title ?? "").toUpperCase().trim();
+    const leagueStr = String(row?.league ?? row?.competition ?? row?.match_name ?? row?.event ?? "").toUpperCase();
+    const homeStr = String(row?.home_team ?? row?.homeTeam ?? row?.home ?? "").toUpperCase();
+    const awayStr = String(row?.away_team ?? row?.awayTeam ?? row?.away ?? "").toUpperCase();
+    const blob = `${raw} ${leagueStr} ${homeStr} ${awayStr}`;
+    return /(ESPORTS?|E-SPORTS?|E-SOCCER|ESOCCER|E-BASKETBALL|EBASKETBALL|E-TENNIS|ETENNIS|E-HOCKEY|EHOCKEY|CYBER|CS2|CS:GO|COUNTER-STRIKE|DOTA\s*2?|LEAGUE OF LEGENDS|VALORANT|OVERWATCH|ROCKET LEAGUE|CALL OF DUTY|FIFA|EA SPORTS FC|NBA\s*2K)/.test(blob);
+  };
+
+  const safeFeatures = Array.isArray(features)
+    ? features.filter((f) => !isSrlMatch(f) && !isEsportRow(f))
+    : [];
   const effectiveNow = typeof nowMs === "number" && Number.isFinite(nowMs) && nowMs > 0 ? nowMs : Date.now();
 
   const inferSport = (row: any): string => {
     const raw = String(row?.sport ?? row?.sport_key ?? row?.sport_title ?? "").toUpperCase().trim();
     const leagueStr = String(row?.league ?? row?.competition ?? row?.match_name ?? row?.event ?? "").toUpperCase();
     const combined = raw + " " + leagueStr;
-    if (combined.includes("VOLLEYBALL") || combined.includes("VOLLEY")) return "VOLLEYBALL";
-    if (combined.includes("BADMINTON") || combined.includes("BWF")) return "BADMINTON";
-    if (combined.includes("TABLE_TENNIS") || combined.includes("TABLE TENNIS") || combined.includes("TT CUP") || combined.includes("SETKA")) return "TABLE_TENNIS";
+    if (combined.includes("TABLE_TENNIS") || combined.includes("TABLE TENNIS") || combined.includes("TT CUP") || combined.includes("SETKA") || combined.includes("PING PONG")) return "TABLE_TENNIS";
     if (combined.includes("ICE_HOCKEY") || combined.includes("ICE HOCKEY") || combined.includes("HOCKEY") || combined.includes("NHL") || combined.includes("KHL")) return "ICE_HOCKEY";
     if (combined.includes("VOLLEYBALL") || combined.includes("VOLLEY")) return "VOLLEYBALL";
-    if (combined.includes("BASKETBALL") || combined.includes("NBA") || combined.includes("CBA") || combined.includes("WNBA")) return "BASKETBALL";
+    if (combined.includes("BADMINTON") || combined.includes("BWF")) return "BADMINTON";
+    if (combined.includes("BASKETBALL") || combined.includes("NBA") || combined.includes("CBA") || combined.includes("WNBA") || combined.includes("EUROLEAGUE")) return "BASKETBALL";
     if (combined.includes("TENNIS") || combined.includes("ATP") || combined.includes("WTA") || combined.includes("CHALLENGER") || combined.includes("ITF")) return "TENNIS";
-    if (combined.includes("CRICKET") || combined.includes("ODI") || combined.includes("T20") || combined.includes("TEST") || combined.includes("BBL") || combined.includes("WBBL")) return "CRICKET";
-    if (combined.includes("FOOTBALL") || combined.includes("SOCCER") || combined.includes("LIGUE") || combined.includes("CUP")) return "FOOTBALL";
-    return raw || "OTHER";
+    if (combined.includes("CRICKET") || combined.includes("ODI") || combined.includes("T20") || combined.includes("TEST") || combined.includes("BBL") || combined.includes("WBBL") || combined.includes("IPL")) return "CRICKET";
+    if (combined.includes("HANDBALL") || combined.includes("EHF")) return "HANDBALL";
+    if (combined.includes("BASEBALL") || combined.includes("MLB") || combined.includes("NPB") || combined.includes("KBO")) return "BASEBALL";
+    if (combined.includes("RUGBY")) return "RUGBY";
+    if (combined.includes("FUTSAL")) return "FUTSAL";
+    if (combined.includes("AMERICAN_FOOTBALL") || combined.includes("AMERICAN FOOTBALL") || combined.includes("NFL") || combined.includes("NCAAF")) return "AMERICAN_FOOTBALL";
+    if (combined.includes("SNOOKER")) return "SNOOKER";
+    if (combined.includes("DARTS") || combined.includes("PDC")) return "DARTS";
+    if (combined.includes("WATER_POLO") || combined.includes("WATER POLO")) return "WATER_POLO";
+    if (combined.includes("FOOTBALL") || combined.includes("SOCCER") || combined.includes("LIGUE") || combined.includes("LIGA") || combined.includes("SERIE A") || combined.includes("BUNDESLIGA") || combined.includes("PREMIER LEAGUE") || combined.includes("CUP")) return "FOOTBALL";
+    const cleaned = raw.replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (cleaned && cleaned !== "OTHER" && cleaned !== "OTHERS") return cleaned;
+    return "FOOTBALL";
   };
 
   const inferMatchName = (row: any, fallbackId: string): string => {
@@ -4168,12 +4359,54 @@ function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
     return isLive ? "LIVE" : "VS";
   };
 
-  const inferAgeSec = (row: any): number | null => {
-    const rawTs = row?.updated_at ?? row?.fetched_at ?? row?.last_tick_at ?? row?.timestamp ?? null;
-    if (rawTs === null || rawTs === undefined || rawTs === "") return null;
-    const ms = typeof rawTs === "number" ? rawTs : Date.parse(String(rawTs));
-    if (!Number.isFinite(ms) || ms <= 0) return null;
-    return Math.max(0, Math.round((effectiveNow - ms) / 1000));
+  const parseTsMs = (val: unknown): number => {
+    if (val === null || val === undefined || val === "") return NaN;
+    if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
+    const raw = String(val).trim();
+    if (!raw) return NaN;
+    const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : `${raw}Z`;
+    const ms = Date.parse(normalized);
+    return Number.isFinite(ms) ? ms : NaN;
+  };
+
+  const inferAgeSec = (rowsList: any[]): number | null => {
+    let latestMs = 0;
+    for (const r of rowsList) {
+      for (const candidate of [r?.last_fetched_at, r?.updated_at, r?.fetched_at, r?.last_tick_at, r?.timestamp]) {
+        const ms = parseTsMs(candidate);
+        if (Number.isFinite(ms) && ms > 0 && ms > latestMs) latestMs = ms;
+      }
+    }
+    if (!latestMs) return null;
+    return Math.max(0, Math.round((effectiveNow - latestMs) / 1000));
+  };
+
+  const normName = (s: unknown) =>
+    String(s ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+  const scorePool: any[] = Array.isArray((globalThis as any).__OVRLINE_LIVE_SCORES__)
+    ? (globalThis as any).__OVRLINE_LIVE_SCORES__
+    : [];
+
+  const findMatchedScore = (home: string, away: string, matchId: string) => {
+    if (!scorePool.length) return null;
+    const nh = normName(home);
+    const na = normName(away);
+    const idNorm = String(matchId || "").toLowerCase();
+    for (const sc of scorePool) {
+      const scId = String(sc?.matchId ?? sc?.match_id ?? sc?.id ?? "").toLowerCase();
+      if (scId && idNorm && (scId === idNorm || idNorm.includes(scId) || scId.includes(idNorm))) return sc;
+      const sh = normName(sc?.homeTeam ?? sc?.home_team ?? sc?.home);
+      const sa = normName(sc?.awayTeam ?? sc?.away_team ?? sc?.away);
+      if (!nh || !na || !sh || !sa) continue;
+      const direct = (sh === nh || sh.includes(nh) || nh.includes(sh)) && (sa === na || sa.includes(na) || na.includes(sa));
+      const swapped = (sh === na || sh.includes(na) || na.includes(sh)) && (sa === nh || sa.includes(nh) || nh.includes(sa));
+      if (direct || swapped) return sc;
+    }
+    return null;
   };
 
   const byMatch = new Map<string, any[]>();
@@ -4187,21 +4420,70 @@ function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
   const games: any[] = [];
   for (const [matchId, rows] of byMatch.entries()) {
     const first = rows[0] ?? {};
+    const home = String(first?.home_team ?? first?.homeTeam ?? first?.home ?? "").trim();
+    const away = String(first?.away_team ?? first?.awayTeam ?? first?.away ?? "").trim();
+    const matchedScore = findMatchedScore(home, away, matchId);
+
     const gradedRows = rows.filter((r) => ["WON", "LOST", "PUSH", "VOID"].includes(String(r?.grade_status ?? "").toUpperCase()));
-    const hasResult = Boolean(first?.final_score_label) || rows.some((r) => Boolean(r?.final_score_label)) || String(first?.match_status ?? "").toUpperCase().includes("FINISH");
+    const hasResult = Boolean(first?.final_score_label) || rows.some((r) => Boolean(r?.final_score_label)) || Boolean(matchedScore?.isCompleted) || String(first?.match_status ?? "").toUpperCase().includes("FINISH");
     const isSettled = rows.some((r) => String(r?.match_status ?? "").toUpperCase().includes("SETTLED")) || gradedRows.length > 0;
     const isGraded = gradedRows.length > 0;
-    const isLive = !hasResult && !isSettled && Boolean(
+
+    const statusUpper = `${String(first?.match_status ?? "")} ${String(first?.status ?? "")} ${String(matchedScore?.statusText ?? matchedScore?.status ?? "")}`.toUpperCase();
+    const isHalftime = !hasResult && !isSettled && (statusUpper.includes("HALF") || statusUpper.includes("HT") || statusUpper.includes("BREAK"));
+
+    const kickoffMs = parseTsMs(first?.commence_time);
+    const isFuturePrematch = Number.isFinite(kickoffMs) && kickoffMs > effectiveNow + 5 * 60 * 1000 && !matchedScore?.isLive;
+
+    const isLive = !hasResult && !isSettled && !isFuturePrematch && Boolean(
+      matchedScore?.isLive ||
       first?.is_live_window ||
       first?.is_live ||
-      String(first?.match_status ?? "").toUpperCase().includes("LIVE") ||
-      String(first?.status ?? "").toUpperCase().includes("LIVE")
+      statusUpper.includes("LIVE") ||
+      statusUpper.includes("IN_PLAY") ||
+      statusUpper.includes("IN-PLAY")
     );
-    const lane = isSettled || isGraded ? "SETTLED" : isLive ? "LIVE" : "AWAITING";
-    const tsSec = inferAgeSec(first);
+
+    const lane = isGraded
+      ? "GRADED"
+      : isSettled
+      ? "SETTLED"
+      : isHalftime
+      ? "HALFTIME"
+      : isLive
+      ? "LIVE"
+      : isFuturePrematch
+      ? "PRE_MATCH"
+      : "AWAITING";
+
+    const tsSec = inferAgeSec(rows);
     const matchName = inferMatchName(first, matchId);
     const sport = inferSport(first);
     const scoreText = inferScore(first, isLive);
+
+    const rawHScore = matchedScore?.homeScore ?? first?.current_home_goals ?? first?.home_goals ?? first?.homeScore ?? null;
+    const rawAScore = matchedScore?.awayScore ?? first?.current_away_goals ?? first?.away_goals ?? first?.awayScore ?? null;
+    const homeScore = rawHScore !== null && rawHScore !== undefined && Number.isFinite(Number(rawHScore)) ? Number(rawHScore) : null;
+    const awayScore = rawAScore !== null && rawAScore !== undefined && Number.isFinite(Number(rawAScore)) ? Number(rawAScore) : null;
+
+    const matchedScoreLabel = String(
+      matchedScore?.scoreText ??
+      matchedScore?.score ??
+      (homeScore !== null && awayScore !== null ? `${homeScore} - ${awayScore}` : "")
+    ).trim();
+
+    const score =
+      matchedScoreLabel ||
+      (scoreText && scoreText !== "LIVE" && scoreText !== "VS" ? scoreText : null);
+
+    const clock = String(
+      matchedScore?.clock ??
+      matchedScore?.statusText ??
+      first?.clock ??
+      first?.minute ??
+      first?.match_minute ??
+      (isHalftime ? "HT" : isLive ? "LIVE" : hasResult || isSettled ? "FT" : isFuturePrematch ? "PRE" : "AWAITING")
+    ).trim();
 
     const markets = rows.map((r, idx) => {
       const openOdds = typeof r?.open_odds === "number" && Number.isFinite(r.open_odds) ? r.open_odds : null;
@@ -4236,6 +4518,19 @@ function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
       };
     });
 
+    const bestMove = markets.reduce<number | null>((acc, m) => {
+      if (typeof m.movePct !== "number" || !Number.isFinite(m.movePct)) return acc;
+      if (acc === null || Math.abs(m.movePct) > Math.abs(acc)) return m.movePct;
+      return acc;
+    }, null);
+
+    const moveSummary =
+      bestMove !== null && Math.abs(bestMove) >= 0.5
+        ? `${bestMove > 0 ? "+" : ""}${bestMove.toFixed(1)}% line shift`
+        : markets.length > 0
+        ? `${markets.length} tracked ${markets.length === 1 ? "line" : "lines"}`
+        : null;
+
     const stages = {
       live: markets.filter(() => isLive),
       preMatch: markets.filter((m) => m.fromOdds !== null || (!isLive && !isSettled)),
@@ -4247,29 +4542,45 @@ function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
       graded: markets.filter((m) => ["WON", "LOST", "PUSH", "VOID"].includes(m.gradeStatus)),
     };
 
+    const isScoreMatched = Boolean(matchedScore || score);
+
     games.push({
       id: matchId,
       sport,
       league: String(first?.league ?? first?.competition ?? sport),
       matchName,
-      homeTeam: String(first?.home_team ?? first?.homeTeam ?? ""),
-      awayTeam: String(first?.away_team ?? first?.awayTeam ?? ""),
+      home: home || matchName.split(" vs ")[0] || matchId,
+      away: away || matchName.split(" vs ")[1] || "",
+      homeTeam: home,
+      awayTeam: away,
+      homeScore,
+      awayScore,
+      score,
       scoreText,
-      clockText: String(first?.clock ?? first?.minute ?? first?.match_minute ?? (isLive ? "In-Play" : hasResult || isSettled ? "FT" : "Pre-Match")),
+      clock,
+      clockText: clock,
       lane,
       stages,
+      lastOddsAgeSec: tsSec,
       lastTickSec: tsSec,
+      moveSummary,
+      scoreMatched: isScoreMatched,
       markets,
     });
   }
 
+  const oddsOnly = games.filter((g) => g.lane === "LIVE" && !g.scoreMatched).length;
+
   return {
     generatedAtIso: new Date(effectiveNow).toISOString(),
     counts: {
+      PRE_MATCH: games.filter((g) => g.lane === "PRE_MATCH").length,
       LIVE: games.filter((g) => g.lane === "LIVE").length,
       HALFTIME: games.filter((g) => g.lane === "HALFTIME").length,
       AWAITING: games.filter((g) => g.lane === "AWAITING").length,
       SETTLED: games.filter((g) => g.lane === "SETTLED").length,
+      GRADED: games.filter((g) => g.lane === "GRADED").length,
+      oddsOnly,
       ALL: games.length,
     },
     games,
