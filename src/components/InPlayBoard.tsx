@@ -227,7 +227,7 @@ function ExpandableGameRow({
             : "border-[#cbd5e1] dark:border-slate-700/80 hover:border-neutral-400 dark:hover:border-slate-500"
       }`}
     >
-      {/* Collapsed / Header Match Bar (Dafabet-style clean hierarchy) */}
+      {/* Collapsed / Header Match Bar: Row 1 = League Name | Row 2 = Teams + Expand Arrow + Markets + Badges */}
       <div
         role="button"
         tabIndex={0}
@@ -238,44 +238,41 @@ function ExpandableGameRow({
             onToggleExpand();
           }
         }}
-        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer select-none transition-colors ${
+        className={`flex flex-col gap-1.5 px-3 py-2.5 cursor-pointer select-none transition-colors ${
           expanded
-            ? "bg-neutral-100"
-            : "bg-white hover:bg-neutral-50"
+            ? "bg-neutral-100 dark:bg-slate-800/80"
+            : "bg-white dark:bg-slate-900 hover:bg-neutral-50 dark:hover:bg-slate-800/50"
         }`}
       >
-        <div className="min-w-0 flex-1 space-y-1">
-          {/* Top Metadata Line: League Name + Clock + Score + Market Count */}
-          <div className="flex items-center gap-2 flex-wrap text-[11px] pl-12">
-            {game.leagueTitle && (
-              <span className="truncate font-bold text-amber-700 dark:text-amber-300">
-                {game.leagueTitle}
-              </span>
-            )}
+        {/* Row 1: League Name + Optional Live Clock & Score */}
+        <div className="flex items-center justify-between gap-2 pl-10 min-w-0 text-[11px]">
+          <span className="truncate font-bold text-amber-700 dark:text-amber-300">
+            {game.leagueTitle || "Live Match"}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
             {game.clock && game.clock.toUpperCase() !== "LIVE" && (
-              <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 font-mono font-bold text-emerald-800 dark:text-emerald-300">
+              <span className="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 font-mono font-bold text-emerald-800 dark:text-emerald-300">
                 {game.clock}
               </span>
             )}
             {game.score && (
-              <span className="px-2 py-0.5 rounded bg-neutral-900 dark:bg-slate-700 text-white font-mono font-extrabold">
+              <span className="px-1.5 py-0.2 rounded bg-neutral-900 dark:bg-slate-700 text-white font-mono font-extrabold">
                 {game.score}
               </span>
             )}
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              {game.markets.length} {game.markets.length === 1 ? "market" : "markets"}
-            </span>
           </div>
+        </div>
 
-          {/* Primary Match Line: Live Green Blinking Symbol + Pin Star + Teams + Expand Arrow */}
-          <div className="flex items-center gap-2 min-w-0">
-            {/* Live Green Blinking Symbol before Pin Star */}
+        {/* Row 2: Live Pulse + Star + Team Names + Expand Symbol + Markets Count + Right Status Pills */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {/* Live Green Blinking Symbol */}
             <span
               title="Live In-Play"
-              className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center"
+              className="relative flex h-2 w-2 shrink-0 items-center justify-center"
             >
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
             </span>
 
             {/* Pin Star */}
@@ -288,7 +285,7 @@ function ExpandableGameRow({
                 e.stopPropagation();
                 onPin();
               }}
-              className={`shrink-0 inline-flex h-6 w-6 items-center justify-center rounded-md border text-sm leading-none transition-colors cursor-pointer ${
+              className={`shrink-0 inline-flex h-6 w-6 items-center justify-center rounded-md border text-xs leading-none transition-colors cursor-pointer ${
                 pinned
                   ? "bg-amber-400/20 border-amber-500 text-amber-500 font-extrabold"
                   : "bg-white dark:bg-slate-800 border-neutral-300 dark:border-slate-600 text-neutral-400 dark:text-slate-400 hover:text-amber-400 hover:border-amber-400"
@@ -297,12 +294,15 @@ function ExpandableGameRow({
               {pinned ? "\u2605" : "\u2606"}
             </button>
 
-            {/* Dafabet-style Clear Team Names */}
-            <div className="font-sans text-[15px] font-semibold leading-snug tracking-[-0.01em] text-neutral-950 dark:text-white truncate">
+            {/* Team Names */}
+            <div
+              title={game.awayTeam ? `${game.homeTeam} vs ${game.awayTeam}` : game.homeTeam}
+              className="min-w-0 truncate font-sans text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-neutral-950 dark:text-white"
+            >
               {game.awayTeam ? (
                 <>
                   <span>{game.homeTeam}</span>
-                  <span className="mx-1.5 text-xs font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                  <span className="mx-1 text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
                     vs
                   </span>
                   <span>{game.awayTeam}</span>
@@ -312,33 +312,36 @@ function ExpandableGameRow({
               )}
             </div>
 
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-neutral-100 dark:bg-slate-800 text-[10px] font-bold text-neutral-800 dark:text-slate-200 shrink-0">
+            {/* Expand Symbol */}
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-neutral-100 dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 text-[9px] font-bold text-neutral-800 dark:text-slate-200 shrink-0">
               {expanded ? "\u25B2" : "\u25BC"}
             </span>
+
+            {/* Markets Count */}
+            <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10.5px] font-mono font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              {game.markets.length} {game.markets.length === 1 ? "mkt" : "mkts"}
+            </span>
           </div>
-        </div>
 
-        {/* Right Signal & View Markets Controls */}
-        <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
-          {game.hasStrongEdge && (
-            <span className="px-2.5 py-1 rounded-md text-[11px] font-mono font-extrabold bg-emerald-600 text-white shadow-2xs whitespace-nowrap">
-              STRONG EDGE {"\u00B7"} {game.maxAccuracy}% ACC (+{game.maxEdge.toFixed(1)})
+          {/* Right Status & Edge Pills */}
+          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+            {game.hasStrongEdge && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-emerald-600 text-white shadow-2xs whitespace-nowrap">
+                STRONG +{game.maxEdge.toFixed(1)}
+              </span>
+            )}
+            {!game.hasStrongEdge && game.hasNormalEdge && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-100 text-sky-950 border border-sky-300 whitespace-nowrap">
+                NORMAL +{game.maxEdge.toFixed(1)}
+              </span>
+            )}
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap ${SIGNAL_STYLE[top.signal]}`}>
+              {top.signal}
             </span>
-          )}
-          {!game.hasStrongEdge && game.hasNormalEdge && (
-            <span className="px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-sky-100 text-sky-950 border border-sky-300 whitespace-nowrap">
-              NORMAL EDGE {"\u00B7"} {game.maxAccuracy}% ACC (+{game.maxEdge.toFixed(1)})
+            <span className={`px-1.5 py-0.5 rounded-full border text-[10px] font-mono whitespace-nowrap ${topAge.cls}`}>
+              {"\u25CF"} {topAge.text}
             </span>
-          )}
-
-          <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold whitespace-nowrap ${SIGNAL_STYLE[top.signal]}`}>
-            {top.signal}
-          </span>
-          <span className={`px-2 py-0.5 rounded-full border text-[11px] font-mono whitespace-nowrap ${topAge.cls}`}>
-            {"\u25CF"} {topAge.text}
-          </span>
-
-
+          </div>
         </div>
       </div>
 
@@ -832,10 +835,10 @@ export function InPlayBoard({
               })}
             </div>
 
-            {/* 2nd Row: 3 Equal Divided Parts (Left: Signals | Center: Edge Tiers | Right: View & Sort) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 items-center gap-2 pt-2 border-t border-neutral-200 dark:border-slate-800 text-[11px] font-sans">
-              {/* Part 1 (Left): Merged Signals Segment (wrapped cleanly without horizontal scrollbar) */}
-              <div className="inline-flex flex-wrap items-center justify-self-start rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700">
+            {/* 2nd Row: Single-line flex layout so Signal pills never wrap awkwardly */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-200 dark:border-slate-800 text-[11px] font-sans">
+              {/* Part 1 (Left): Merged Signals Segment on a single line */}
+              <div className="inline-flex items-center whitespace-nowrap rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
                 {SIGNALS.map((s) => (
                   <button
                     key={s}
@@ -936,7 +939,7 @@ export function InPlayBoard({
 
           {/* Expandable / Collapsible Live Games List */}
           {loading && all.length === 0 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 items-start gap-2.5">
+            <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-3">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div
                   key={n}
@@ -945,7 +948,7 @@ export function InPlayBoard({
               ))}
             </div>
           ) : groupedGames.length > 0 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 items-start gap-2.5">
+            <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-3">
               {groupedGames.map((g) => (
                 <ExpandableGameRow
                   key={g.gameId}
