@@ -12,7 +12,7 @@ export async function GET() {
     return NextResponse.json({
       ok: false,
       configured: false,
-      error: "Add TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in Vercel env vars",
+      error: "Add TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in .env.local (then restart dev server)",
     });
   }
 
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        message: "Set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in Vercel env vars first.",
+        message: "Set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in .env.local first.",
       },
       { status: 400 }
     );
@@ -85,10 +85,10 @@ export async function POST(req: NextRequest) {
         minute: "2-digit",
       });
       text = [
-        "? *DREAM QUANTUM TERMINAL ? BOT VERIFIED*",
-        "? Pipeline Bridge: *ONLINE*",
-        `? Timestamp (IST): \`${istNow}\``,
-        "? Ready for 12H/24H totals & steam dispatches.",
+        "DREAM QUANTUM TERMINAL - BOT VERIFIED",
+        "Pipeline Bridge: ONLINE",
+        `Timestamp (IST): ${istNow}`,
+        "Ready for 12H/24H totals & steam dispatches.",
       ].join("\n");
     }
 

@@ -149,10 +149,10 @@ export function PulseTicker({
         <div
           className="flex items-center gap-3 w-max"
           style={{
-            animation:
-              events.length > 1
-                ? `ovrlineStockTape ${Math.max(22, events.length * 5)}s linear infinite`
-                : "none",
+            animationName: events.length > 1 ? "ovrlineStockTape" : "none",
+            animationDuration: events.length > 1 ? `${Math.max(22, events.length * 5)}s` : undefined,
+            animationTimingFunction: events.length > 1 ? "linear" : undefined,
+            animationIterationCount: events.length > 1 ? "infinite" : undefined,
             animationPlayState: paused ? "paused" : "running",
           }}
         >

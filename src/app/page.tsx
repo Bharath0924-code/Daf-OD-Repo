@@ -6,6 +6,7 @@ import { InPlayBoard } from "@/components/InPlayBoard";
 import { isOverUnderMarket, filterOverUnder } from "@/lib/marketFilter";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { downloadOddsHistoryCsv, downloadSettledResultsCsv } from "@/lib/exportCsv";
+import { downloadOddsHistoryWorkbook, downloadSettledResultsWorkbook } from "@/lib/exportWorkbook";
 import { TerminalErrorBoundary } from "@/components/ErrorBoundary";
 import { buildLiveLineFeatures, type LiveLineFeature, type LiveRawTick } from "@/lib/liveAnalytics";
 
@@ -492,23 +493,6 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
           className="absolute -top-1 h-4 w-1 rounded-full bg-amber-500"
           style={{ left: `calc(${fairPos}% - 2px)` }}
         />
-        <div
-          title={`Current Odds ${line.curr_odds.toFixed(2)}`}
-          className="absolute -top-1 h-4 w-1.5 rounded-full bg-neutral-900"
-          style={{ left: `calc(${nowPos}% - 3px)` }}
-        />
-      </div>
-
-      <div className="flex items-center justify-between text-[10px] font-mono text-neutral-600 tabular-nums">
-        <span>Min {low.toFixed(2)}</span>
-        <span className="text-emerald-700 font-bold">
-          Now {line.curr_odds.toFixed(2)}
-        </span>
-        <span className="text-amber-700 font-bold">
-          Fair {line.fair_odds.toFixed(2)}
-        </span>
-        <span>Max {high.toFixed(2)}</span>
-
       </div>
     </div>
   );
@@ -516,11 +500,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
 
 function OddsSparkline({ values }: { values: number[] }) {
   if (false && (!values || values.length < 2)) {
-    return (
-      <div className="text-[11px] text-neutral-500">
-        Single snapshot captured ? more ticks plot drift curve.
-      </div>
-    );
+    return null;
   }
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -746,11 +726,13 @@ export default function SportsbookTerminalPage() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      window.localStorage.setItem("ovrline_ui_font_scale", uiFontScale);
-      const px = uiFontScale === "TINY" ? "13px" : uiFontScale === "BIG" ? "15px" : "14px";
-      (document.documentElement.style as unknown as { zoom?: string }).zoom = "";
-      document.documentElement.style.fontSize = px;
-    } catch {}
+      try {
+        window.localStorage.setItem("ovrline_ui_font_scale", uiFontScale);
+        const px = uiFontScale === "TINY" ? "13px" : uiFontScale === "BIG" ? "15px" : "14px";
+        (document.documentElement.style as unknown as { zoom?: string }).zoom = "";
+        document.documentElement.style.fontSize = px;
+      } catch {}
+    }
   }, [uiFontScale]);
 
   useEffect(() => {
@@ -783,6 +765,8 @@ export default function SportsbookTerminalPage() {
     }
   }, [autoSync]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [exportFromDate, setExportFromDate] = useState<string>("");
+  const [exportToDate, setExportToDate] = useState<string>("");
   const [unitBankroll, setUnitBankroll] = useState<number>(25000);
   const [steamChime, setSteamChime] = useState<boolean>(false);
   const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
@@ -3008,9 +2992,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Pipeline Health & One-Click 12H/24H Signal Export */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700/70">
                         Pipeline &amp; DB Health
                       </span>
                       <button
@@ -3023,7 +3007,7 @@ const latestTickMs = useMemo(() => {
                         {pruningDb ? "Pruning..." : "14d Prune Ready"}
                       </button>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 dark:text-slate-300">
                       <span>Active Signals: {patternAlerts.length}</span>
                       <span>
                         Feed Age: {tickAgeMinutes ?? "N/A"}{tickAgeMinutes !== null ? "m " : " "}
@@ -3070,9 +3054,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* GitHub Actions 24x7 Pipeline Card */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-950/80 dark:text-indigo-200 dark:border-indigo-700/70">
                         GitHub Actions &bull; 24x7 Cron
                       </span>
                       {(() => {
@@ -3109,7 +3093,7 @@ const latestTickMs = useMemo(() => {
                       })()}
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 dark:text-slate-300">
                       <span>
                         {ghaStatus.latestRun
                           ? `Run #${ghaStatus.latestRun.runNumber}`
@@ -3194,7 +3178,7 @@ const latestTickMs = useMemo(() => {
                           type="button"
                           disabled={ghaStatus.dispatching}
                           onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "grade_only" })}
-                          className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
+                          className="py-1.5 px-2 rounded-lg bg-white dark:bg-slate-950 hover:bg-neutral-50 dark:hover:bg-slate-800 disabled:opacity-60 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 text-[10px] font-bold transition cursor-pointer text-center"
                         >
                           Grade Only
                         </button>
@@ -3203,11 +3187,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Telegram Command & Alert Bridge */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                  <div className="rounded-xl bg-[#f8fafc] dark:bg-slate-900/90 border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
-                        Telegram Bot Bridge
-                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/80 dark:text-sky-200 dark:border-sky-700/70">TELEGRAM BOT BRIDGE</span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
                           tgState.loading
@@ -3225,7 +3207,7 @@ const latestTickMs = useMemo(() => {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600 dark:text-slate-300">
                       <span>Alerts: 12H/24H &amp; Steam</span>
                       <span>{tgState.latencyMs !== null ? `${tgState.latencyMs}ms` : "Bot API"}</span>
                     </div>
@@ -3241,7 +3223,7 @@ const latestTickMs = useMemo(() => {
                         type="button"
                         disabled={tgState.sending}
                         onClick={() => void dispatchTelegram("ping")}
-                        className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
+                        className="py-1.5 px-2 rounded-lg bg-white dark:bg-slate-950 hover:bg-neutral-50 dark:hover:bg-slate-800 disabled:opacity-60 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 text-[10px] font-bold transition cursor-pointer text-center"
                       >
                         {tgState.sending ? "Sending..." : "Ping Bot"}
                       </button>
@@ -3257,11 +3239,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* Signal Conviction Guardrail (localStorage - Zero DB Load) */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
-                        Signal Conviction Floor
-                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-violet-100 text-violet-900 border-violet-300 dark:bg-violet-950/80 dark:text-violet-200 dark:border-violet-700/70">SIGNAL CONVICTION FLOOR</span>
                       <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold">
                         {signalGuard.minWinPct > 0 ? `?${signalGuard.minWinPct}%` : "ALL"} &bull; ?{signalGuard.minSample}G
                       </span>
@@ -3269,7 +3249,7 @@ const latestTickMs = useMemo(() => {
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[9px] font-mono uppercase text-neutral-500">Min Win %</span>
+                        <span className="text-[9px] font-mono uppercase text-neutral-500 dark:text-slate-400">Min Win %</span>
                         <div className="flex items-center gap-1">
                           {[0, 70, 75, 80].map((pct) => (
                             <button
@@ -3279,7 +3259,7 @@ const latestTickMs = useMemo(() => {
                               className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border cursor-pointer transition ${
                                 signalGuard.minWinPct === pct
                                   ? "bg-[#0b1118] text-amber-300 border-amber-400/60"
-                                  : "bg-white text-neutral-700 border-[#cbd5e1] hover:bg-neutral-100"
+                                  : "bg-white dark:bg-slate-900 text-neutral-700 dark:text-slate-200 dark:text-slate-200 border-[#cbd5e1] dark:border-slate-700 hover:bg-neutral-100"
                               }`}
                             >
                               {pct === 0 ? "All" : `${pct}%`}
@@ -3289,7 +3269,7 @@ const latestTickMs = useMemo(() => {
                       </div>
 
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[9px] font-mono uppercase text-neutral-500">Min Sample</span>
+                        <span className="text-[9px] font-mono uppercase text-neutral-500 dark:text-slate-400">Min Sample</span>
                         <div className="flex items-center gap-1">
                           {[1, 5, 8, 10].map((cnt) => (
                             <button
@@ -3299,7 +3279,7 @@ const latestTickMs = useMemo(() => {
                               className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border cursor-pointer transition ${
                                 signalGuard.minSample === cnt
                                   ? "bg-[#0b1118] text-emerald-300 border-emerald-400/60"
-                                  : "bg-white text-neutral-700 border-[#cbd5e1] hover:bg-neutral-100"
+                                  : "bg-white dark:bg-slate-900 text-neutral-700 dark:text-slate-200 dark:text-slate-200 border-[#cbd5e1] dark:border-slate-700 hover:bg-neutral-100"
                               }`}
                             >
                               {cnt === 1 ? "Any" : `${cnt}G`}
@@ -3311,11 +3291,9 @@ const latestTickMs = useMemo(() => {
                   </div>
 
                   {/* 7D Rolling Edge Snapshot (In-Memory - Zero DB Load) */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-1.5">
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] dark:border-slate-800 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
-                        Rolling Edge Snapshot
-                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-700/70">ROLLING EDGE SNAPSHOT</span>
                       <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold">
                         IN-MEMORY
                       </span>
@@ -3350,7 +3328,7 @@ const latestTickMs = useMemo(() => {
                         .sort((a, b) => b[1].w / (b[1].w + b[1].l) - a[1].w / (a[1].w + a[1].l))[0];
 
                       return (
-                        <div className="space-y-1 text-[11px] font-mono text-neutral-700">
+                        <div className="space-y-1 text-[11px] font-mono text-neutral-700 dark:text-slate-200">
                           <div className="flex items-center justify-between">
                             <span>
                               Record: <strong className="text-neutral-950">{wins}W-{losses}L</strong>
@@ -3359,7 +3337,7 @@ const latestTickMs = useMemo(() => {
                               Strike: <strong className="text-emerald-800">{total > 0 ? `${strikePct}%` : "N/A"}</strong>
                             </span>
                           </div>
-                          <div className="text-[10px] text-neutral-500 truncate">
+                          <div className="text-[10px] text-neutral-500 dark:text-slate-400 truncate">
                             Top League:{" "}
                             <strong className="text-neutral-800">
                               {topLeagueEntry
@@ -3372,77 +3350,17 @@ const latestTickMs = useMemo(() => {
                     })()}
                   </div>
 
-                  {/* Team-Alias Quick Mapper (localStorage - Zero DB Load) */}
-                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
-
-<div className="grid grid-cols-2 gap-1">
-                      <input
-                        type="text"
-                        placeholder="********"
-                        value={aliasFromInput}
-                        onChange={(e) => setAliasFromInput(e.target.value)}
-                        className="rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-[10px] font-mono text-neutral-900 focus:outline-none focus:border-amber-500"
-                      />
-                      <div className="flex gap-1">
-                        <input
-                          type="text"
-                          placeholder="********"
-                          value={aliasToInput}
-                          onChange={(e) => setAliasToInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleAddAlias();
-                            }
-                          }}
-                          className="w-full rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-[10px] font-mono text-neutral-900 focus:outline-none focus:border-amber-500"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddAlias}
-                          className="px-2 rounded-lg bg-[#0b1118] text-amber-300 text-[10px] font-bold cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-
-                    {teamAliases.length > 0 && (
-                      <div className="max-h-20 overflow-y-auto space-y-1 pr-0.5">
-                        {teamAliases.map((item) => (
-                          <div
-                            key={item.from}
-                            className="flex items-center justify-between gap-1 rounded bg-white border border-[#e2e8f0] px-2 py-0.5 text-[10px] font-mono text-neutral-800"
-                          >
-                            <span className="truncate">
-                              {item.from} &rarr; <strong>{item.to}</strong>
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveAlias(item.from)}
-                              className="text-neutral-400 hover:text-rose-600 font-bold cursor-pointer px-1"
-                              title="Remove alias"
-                            >
-                              &times;
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
 
                   {/* Unique Feature 2: Quick Terminal Modes */}
                   <div className="space-y-1.5">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 px-1">
-                      Terminal Controls
-                    </div>
+                    <div className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/80 dark:text-rose-200 dark:border-rose-700/70">TERMINAL CONTROLS</div>
                     <button
                       type="button"
                       onClick={() => setSteamOnly((v) => !v)}
                       className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#f1f5f9] text-xs font-semibold text-neutral-800 transition"
                     >
                       <span>Sharp Steam Moves Only</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamOnly ? "bg-emerald-100 text-emerald-900" : "bg-neutral-200 text-neutral-600"}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamOnly ? "bg-emerald-100 text-emerald-900" : "bg-neutral-200 text-neutral-600 dark:text-slate-300"}`}>
                         {steamOnly ? "ON" : "OFF"}
                       </span>
                     </button>
@@ -3452,43 +3370,118 @@ const latestTickMs = useMemo(() => {
                       className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#f1f5f9] text-xs font-semibold text-neutral-800 transition"
                     >
                       <span>Live Steam Audio Pulse</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamChime ? "bg-amber-100 text-amber-900" : "bg-neutral-200 text-neutral-600"}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamChime ? "bg-amber-100 text-amber-900" : "bg-neutral-200 text-neutral-600 dark:text-slate-300"}`}>
                         {steamChime ? "ON" : "OFF"}
                       </span>
                     </button>
                   </div>
 
-                  {/* Data Exports (Moved from Top Bar) */}
-                  <div className="pt-2 border-t border-[#e2e8f0] space-y-1.5">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 px-1">
-                      Data Exports (CSV)
+                  {/* Data Exports (Date Range + Per-Game Excel Tabs) */}
+                  <div className="pt-2 border-t border-[#e2e8f0] dark:border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-950/80 dark:text-teal-200 dark:border-teal-700/70">DATA EXPORTS (PER-GAME TABS)</span>
+                      {(exportFromDate || exportToDate) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExportFromDate("");
+                            setExportToDate("");
+                          }}
+                          className="text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                        >
+                          Clear Dates
+                        </button>
+                      )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-neutral-600 dark:text-slate-300 px-0.5">
+                        <span>From</span>
+                        <input
+                          type="date"
+                          value={exportFromDate}
+                          onChange={(e) => setExportFromDate(e.target.value)}
+                          className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-neutral-900 dark:text-slate-100"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-neutral-600 dark:text-slate-300 px-0.5">
+                        <span>To</span>
+                        <input
+                          type="date"
+                          value={exportToDate}
+                          onChange={(e) => setExportToDate(e.target.value)}
+                          className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-neutral-900 dark:text-slate-100"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 px-0.5">
                       <button
                         type="button"
                         onClick={() => {
-                          setProfileMenuOpen(false);
-                          void downloadOddsHistoryCsv();
+                          const to = new Date().toISOString().slice(0, 10);
+                          const fromDateObj = new Date();
+                          fromDateObj.setDate(fromDateObj.getDate() - 7);
+                          setExportFromDate(fromDateObj.toISOString().slice(0, 10));
+                          setExportToDate(to);
                         }}
-                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] shadow-2xs cursor-pointer text-center"
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-neutral-700 dark:text-slate-200 cursor-pointer"
                       >
-                        —  Odds CSV
+                        7D
                       </button>
                       <button
                         type="button"
                         onClick={() => {
+                          const to = new Date().toISOString().slice(0, 10);
+                          const fromDateObj = new Date();
+                          fromDateObj.setDate(fromDateObj.getDate() - 30);
+                          setExportFromDate(fromDateObj.toISOString().slice(0, 10));
+                          setExportToDate(to);
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-neutral-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        30D
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExportFromDate("");
+                          setExportToDate("");
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-neutral-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        All Dates
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const range = { fromDate: exportFromDate, toDate: exportToDate };
                           setProfileMenuOpen(false);
-                          void downloadSettledResultsCsv();
+                          void downloadOddsHistoryWorkbook(range);
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-neutral-900 dark:text-slate-100 border border-[#cbd5e1] dark:border-slate-700 shadow-2xs cursor-pointer text-center"
+                      >
+                        Odds .XLSX
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const range = { fromDate: exportFromDate, toDate: exportToDate };
+                          setProfileMenuOpen(false);
+                          void downloadSettledResultsWorkbook(range);
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
                       >
-                        —  Results CSV
+                        Results .XLSX
                       </button>
                     </div>
                   </div>
 
                   {/* Logout at Bottom */}
-                  <div className="pt-2 border-t border-[#e2e8f0]">
+                  <div className="pt-2 border-t border-[#e2e8f0] dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => {
