@@ -2,30 +2,81 @@
 load_dotenv(override=True)
 
 import os
-import json
+import re
+import math
 from datetime import datetime, timezone
-from pydantic import BaseModel
-from google import genai
-from google.genai import types
 from supabase import create_client
 
-SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
-SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+SUPABASE_URL = (os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or "").strip()
+SUPABASE_KEY = (
+    os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    or os.getenv("SUPABASE_KEY")
+    or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+    or ""
+).strip()
 
-supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-ai_client = genai.Client(api_key=GEMINI_API_KEY)
-
-
-class TotalPrediction(BaseModel):
-    recommended_side: str        # "Over" or "Under"
-    estimated_prob_pct: float    # e.g. 61.5
-    confidence: str              # "HIGH", "MEDIUM", "LOW"
-    rationale: str               # 1-sentence reason grounded in recent form/injuries
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY) if (SUPABASE_URL and SUPABASE_KEY) else None
 
 
-def analyze_upcoming_matches(limit: int = 12):
+def detect_sport_kind(sport_val: str, home: str = "", away: str = "") -> str:
+    blob = f"{sport_val} {home} {away}".lower()
+    if "[cricket]" in blob or "cricket" in blob or "t20" in blob or "odi" in blob:
+        return "CRICKET"
+    if "basketball" in blob or "nba" in blob or "euroleague" in blob or "bcl" in blob:
+        return "BASKETBALL"
+    return "FOOTBALL"
+
+
+def classify_tier(sport_val: str, home: str = "", away: str = "") -> str:
+    blob = f"{sport_val} {home} {away}".lower()
+    intl_keys = [
+        "international", "icc", "world cup", "champions league", "europa",
+        "english premier league", "la liga", "serie a", "bundesliga", "ligue 1",
+        "nba", "euroleague", "odi", "t20i", "test match", "ashes",
+    ]
+    return "INTL_TIER1" if any(k in blob for k in intl_keys) else "DOMESTIC_REG"
+
+
+def wilson_lb_pct(wins: int, total: int, z: float = 1.2816) -> float:
+    if total <= 0:
+        return 0.0
+    p = wins / total
+    z2 = z * z
+    denom = 1.0 + z2 / total
+    centre = p + z2 / (2.0 * total)
+    spread = z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * total)) / total)
+    return round(100.0 * max(0.0, (centre - spread) / denom), 1)
+
+
+def summarize_quant_odds_pairs(limit: int = 20) -> None:
+    """Pure math & settled-DB odds summary (no AI outcome guessing)."""
+    if not supabase:
+        print("Missing Supabase credentials; skipping quant summary.")
+        return
+
     now_iso = datetime.now(timezone.utc).isoformat()
+    settled_res = (
+        supabase.table("graded_line_outcomes")
+        .select("sport,home_team,away_team,closing_odds,winning_odds,grade_status")
+        .in_("grade_status", ["WON", "LOST"])
+        .limit(5000)
+        .execute()
+    )
+
+    tallies: dict[tuple[str, str, str], dict[str, float]] = {}
+    for r in settled_res.data or []:
+        kind = detect_sport_kind(str(r.get("sport") or ""), str(r.get("home_team") or ""), str(r.get("away_team") or ""))
+        tier = classify_tier(str(r.get("sport") or ""), str(r.get("home_team") or ""), str(r.get("away_team") or ""))
+        odds = float(r.get("closing_odds") or r.get("winning_odds") or 0.0)
+        if odds <= 1.0:
+            continue
+        band = "1.30-1.74" if odds < 1.75 else ("1.75-2.20" if odds <= 2.20 else "2.21+")
+        b = tallies.setdefault((kind, tier, band), {"wins": 0.0, "losses": 0.0})
+        if str(r.get("grade_status")).upper() == "WON":
+            b["wins"] += 1.0
+        else:
+            b["losses"] += 1.0
+
     resp = (
         supabase.table("prematch_totals")
         .select("match_id,sport,home_team,away_team,commence_time,outcome_name,point,odds")
@@ -35,85 +86,40 @@ def analyze_upcoming_matches(limit: int = 12):
         .limit(200)
         .execute()
     )
-    rows = resp.data or []
-    if not rows:
-        print("No upcoming matches found in prematch_totals.")
-        return
 
-    pairs = {}
-    for r in rows:
-        k = (r["match_id"], float(r["point"]))
-        pairs.setdefault(k, {"meta": r})[r["outcome_name"]] = float(r["odds"])
+    pairs: dict[tuple[str, float], dict] = {}
+    for r in resp.data or []:
+        k = (str(r["match_id"]), float(r["point"]))
+        pairs.setdefault(k, {"meta": r})[str(r["outcome_name"]).strip()] = float(r["odds"])
 
-    upserts = []
-    for (match_id, point), item in list(pairs.items())[:limit]:
+    shown = 0
+    for (_, point), item in pairs.items():
         if "Over" not in item or "Under" not in item:
             continue
-
         meta = item["meta"]
-        over_odds, under_odds = item["Over"], item["Under"]
-        raw_over = 1.0 / over_odds
-        raw_under = 1.0 / under_odds
-        fair_over_prob = round((raw_over / (raw_over + raw_under)) * 100, 1)
+        kind = detect_sport_kind(str(meta.get("sport") or ""), str(meta.get("home_team") or ""), str(meta.get("away_team") or ""))
+        tier = classify_tier(str(meta.get("sport") or ""), str(meta.get("home_team") or ""), str(meta.get("away_team") or ""))
+        o_odds, u_odds = float(item["Over"]), float(item["Under"])
+        imp_o, imp_u = 1.0 / o_odds, 1.0 / u_odds
+        vig_pct = round(((imp_o + imp_u) - 1.0) * 100.0, 2)
+        fair_over_pct = round((imp_o / (imp_o + imp_u)) * 100.0, 1)
 
-        prompt = (
-            f"Analyze the upcoming football match: {meta['home_team']} vs {meta['away_team']} "
-            f"({meta['sport']}, kickoff {meta['commence_time']}). "
-            f"Dafabet Total Goals Line: {point} (Over @ {over_odds}, Under @ {under_odds}; "
-            f"bookmaker vig-free Over probability is {fair_over_prob}%). "
-            f"Use Google Search to check recent team form, goals scored/conceded, and key injuries, "
-            f"then return your Over/Under probability assessment."
+        band = "1.30-1.74" if o_odds < 1.75 else ("1.75-2.20" if o_odds <= 2.20 else "2.21+")
+        st = tallies.get((kind, tier, band), {"wins": 0.0, "losses": 0.0})
+        tot = int(st["wins"] + st["losses"])
+        win_pct = round(100.0 * st["wins"] / tot, 1) if tot > 0 else 0.0
+        wlb_pct = wilson_lb_pct(int(st["wins"]), tot) if tot > 0 else 0.0
+
+        print(
+            f"[{kind}/{tier}] {meta['home_team']} vs {meta['away_team']} (Line {point:g}): "
+            f"Over {o_odds:.2f} / Under {u_odds:.2f} | Vig {vig_pct}% | Fair Over {fair_over_pct}% | "
+            f"DB Band {band}: {int(st['wins'])}W-{int(st['losses'])}L ({win_pct}%, WLB {wlb_pct}%)"
         )
-
-        try:
-            response = ai_client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    tools=[{"google_search": {}}],
-                    response_mime_type="application/json",
-                    response_schema=TotalPrediction,
-                    temperature=0.2,
-                ),
-            )
-            pred = json.loads(response.text)
-            side = pred["recommended_side"].capitalize()
-            picked_odds = over_odds if side == "Over" else under_odds
-            prob = float(pred["estimated_prob_pct"]) / 100.0
-            ev_pct = round(((prob * picked_odds) - 1.0) * 100, 2)
-
-            upserts.append({
-                "match_id": str(match_id),
-                "sport": meta.get("sport"),
-                "home_team": meta["home_team"],
-                "away_team": meta["away_team"],
-                "commence_time": meta["commence_time"],
-                "point": point,
-                "over_odds": over_odds,
-                "under_odds": under_odds,
-                "fair_over_prob_pct": fair_over_prob,
-                "recommended_side": side,
-                "estimated_prob_pct": round(float(pred["estimated_prob_pct"]), 1),
-                "ev_pct": ev_pct,
-                "confidence": pred["confidence"].upper(),
-                "rationale": pred["rationale"],
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            })
-
-            print(
-                f"{meta['home_team']} vs {meta['away_team']} (Line {point}): "
-                f"{side} @ {picked_odds} | AI Prob: {pred['estimated_prob_pct']}% | "
-                f"EV: {ev_pct:+.1f}% | {pred['rationale']}"
-            )
-        except Exception as e:
-            print(f"Skipped {meta['home_team']} vs {meta['away_team']}: {e}")
-
-    if upserts:
-        supabase.table("match_ai_predictions").upsert(
-            upserts, on_conflict="match_id,point"
-        ).execute()
-        print(f"Upserted {len(upserts)} AI predictions into Supabase match_ai_predictions.")
+        shown += 1
+        if shown >= limit:
+            break
 
 
 if __name__ == "__main__":
-    analyze_upcoming_matches(limit=12)
+    summarize_quant_odds_pairs(limit=20)
+

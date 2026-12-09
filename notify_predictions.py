@@ -1,4 +1,4 @@
-import json
+﻿import json
 import math
 import os
 import re
@@ -32,18 +32,20 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "").strip()
 SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
 
-MIN_SETTLED = int(os.getenv("MIN_SETTLED", "2"))
-MIN_WIN_RATIO_PCT = float(os.getenv("MIN_WIN_RATIO_PCT", "55.0"))
-MIN_EV_PCT = float(os.getenv("MIN_EV_PCT", "-5.0"))
-MAX_VIG_PCT = float(os.getenv("MAX_VIG_PCT", "18.0"))
-SERIES_OVERRIDE_MIN_SETTLED = 6
-SERIES_OVERRIDE_MIN_DELTA_PCT = 10.0
+MIN_SETTLED = int(os.getenv("MIN_SETTLED", "6"))
+MIN_WIN_RATIO_PCT = float(os.getenv("MIN_WIN_RATIO_PCT", "56.0"))
+MIN_WILSON_PCT = float(os.getenv("MIN_WILSON_PCT", "48.0"))
+MIN_EV_PCT = float(os.getenv("MIN_EV_PCT", "1.0"))
+MAX_VIG_PCT = float(os.getenv("MAX_VIG_PCT", "14.0"))
+SERIES_OVERRIDE_MIN_SETTLED = int(os.getenv("SERIES_OVERRIDE_MIN_SETTLED", "8"))
+SERIES_OVERRIDE_MIN_DELTA_PCT = float(os.getenv("SERIES_OVERRIDE_MIN_DELTA_PCT", "10.0"))
 DEFAULT_STAKE_INR = int(os.getenv("DEFAULT_STAKE_INR", "1000"))
 TG_MAX_CHARS = 3900
 
 
-def is_cricket_row(sport_val: str) -> bool:
-    return "[cricket]" in str(sport_val or "").lower()
+def is_cricket_row(sport_val: str, home: str = "", away: str = "") -> bool:
+    blob = f"{sport_val} {home} {away}".lower()
+    return "[cricket]" in blob or "cricket" in blob or "t20" in blob or "odi" in blob or "test" in blob and "football" not in blob
 
 
 def is_simulated_cricket(sport_val: str, home: str = "", away: str = "") -> bool:
@@ -57,6 +59,18 @@ def is_simulated_cricket(sport_val: str, home: str = "", away: str = "") -> bool
     )
 
 
+def classify_competition_tier(sport_val: str, league_val: str = "", home: str = "", away: str = "") -> str:
+    blob = f"{sport_val} {league_val} {home} {away}".lower()
+    international_markers = [
+        "international", "icc", "world cup", "champions league", "europa",
+        "english premier league", "la liga", "serie a", "bundesliga", "ligue 1",
+        "nba", "euroleague", "odi", "t20i", "test match", "ashes",
+    ]
+    if any(k in blob for k in international_markers):
+        return "INTL / TIER-1"
+    return "DOMESTIC / REG"
+
+
 def normalize_team_name(name: str) -> str:
     s = re.sub(r"\b(fc|cf|sc|ac|afc|u19|u21|u23|res\.?|women|w)\b", "", str(name or ""), flags=re.I)
     return re.sub(r"\s+", " ", s).strip().lower()
@@ -67,13 +81,62 @@ def normalize_cricket_series(sport_val: str) -> str:
     return s if s else "Cricket Global"
 
 
-def base_sig_key(outcome_name: str, point: float, odds: float, is_cricket: bool) -> str:
+def format_market_label(
+    sport_val: str,
+    outcome_name: str,
+    point: float,
+    home: str = "",
+    away: str = "",
+) -> tuple[str, bool]:
+    """
+    Returns (readable_market_label, is_valid_actionable_market).
+    Blocks ambiguous sub-5 totals on cricket unless explicitly tagged as a single-over market.
+    """
+    side_raw = str(outcome_name or "").strip()
+    side_low = side_raw.lower()
+    side_norm = "Under" if "under" in side_low else ("Over" if "over" in side_low else side_raw.title())
+    pt = float(point)
+
+    if is_cricket_row(sport_val, home, away):
+        blob = f"{sport_val} {side_raw}".lower()
+        over_match = re.search(r"\b(?:over|ov)\s*(\d{1,2})\b", blob)
+        if over_match and ("1st over" in blob or "2nd over" in blob or "3rd over" in blob or "4th over" in blob or "5th over" in blob or "6th over" in blob or "single over" in blob or "over runs" in blob):
+            ov_num = int(over_match.group(1))
+            if pt <= 0:
+                return "", False
+            return f"1st Inn • Over {ov_num} Only Runs ({side_norm} {pt:g})", True
+        if "6 overs" in blob or "6-over" in blob or "overs 1-6" in blob or "powerplay" in blob or "6ov" in blob:
+            if pt < 15:
+                return "", False
+            return f"1st Inn • Overs 1–6 (Powerplay) Total ({side_norm} {pt:g})", True
+        if "10 overs" in blob or "10-over" in blob or "overs 1-10" in blob or "10ov" in blob:
+            if pt < 25:
+                return "", False
+            return f"1st Inn • Overs 1–10 Total ({side_norm} {pt:g})", True
+        if pt == 0.0:
+            winner_label = away if side_low == "away" else (home if side_low == "home" else side_raw)
+            return f"Match Winner ({winner_label})", True
+        # Reject ambiguous small lines like Over/Under 2.5 on cricket when no over/session scope exists
+        if pt < 20.0:
+            return "", False
+        return f"Innings / Match Runs ({side_norm} {pt:g})", True
+
+    # Football / Basketball / Multi-sport
+    if pt == 0.0:
+        winner_label = away if side_low == "away" else (home if side_low == "home" else side_raw)
+        return f"Moneyline / Winner ({winner_label})", True
+    if side_norm in ("Over", "Under"):
+        return f"Total Over/Under {pt:g} ({side_norm} {pt:g})", True
+    return f"{side_raw} ({pt:+g})", True
+
+
+def base_sig_key(outcome_name: str, point: float, odds: float, cricket: bool) -> str:
     raw_side = str(outcome_name or "").strip().lower()
-    if is_cricket and float(point) == 0.0:
+    if cricket and float(point) == 0.0:
         side = "Away" if raw_side == "away" else "Home"
         return f"CRIC|WIN|{side}|0.00|{float(odds):.2f}"
-    side = "Under" if raw_side == "under" else "Over"
-    prefix = "CRIC|TOT" if is_cricket else "FOOT"
+    side = "Under" if "under" in raw_side else "Over"
+    prefix = "CRIC|TOT" if cricket else "FOOT"
     return f"{prefix}|{side}|{float(point):.2f}|{float(odds):.2f}"
 
 
@@ -88,19 +151,32 @@ def wilson_lower_bound_pct(wins: int, total: int, z: float = 1.2816) -> float:
     return round(100.0 * max(0.0, (centre - spread) / denom), 1)
 
 
-def compute_ev_pct(win_pct: float, odds: float) -> float:
+def compute_calibrated_prob_pct(win_pct: float, wilson_pct: float, implied_pct: float) -> float:
+    """
+    Blends historical win rate, Wilson lower bound, and market implied probability
+    so small sample streaks never produce inflated 100% win probabilities.
+    """
+    anchored_hist = min(win_pct, max(wilson_pct + 12.0, 40.0))
+    if implied_pct > 0:
+        blended = 0.50 * anchored_hist + 0.30 * wilson_pct + 0.20 * implied_pct
+    else:
+        blended = 0.60 * anchored_hist + 0.40 * wilson_pct
+    return round(max(5.0, min(88.0, blended)), 1)
+
+
+def compute_ev_pct(calibrated_prob_pct: float, odds: float) -> float:
     if odds <= 1.0:
         return -100.0
-    return round((win_pct / 100.0) * odds * 100.0 - 100.0, 1)
+    return round((calibrated_prob_pct / 100.0) * odds * 100.0 - 100.0, 1)
 
 
 def recommended_units(ev_pct: float, wilson_pct: float) -> str:
     score = ev_pct * 0.6 + (wilson_pct - 50.0) * 0.4
-    if score >= 18.0:
+    if score >= 14.0:
         return "2.0u"
-    if score >= 9.0:
+    if score >= 7.0:
         return "1.5u"
-    if score >= 3.0:
+    if score >= 2.0:
         return "1.0u"
     return "0.5u"
 
@@ -160,36 +236,34 @@ def send_email(subject: str, body: str) -> bool:
     return True
 
 
-def is_six_hour_digest_slot(now_utc: datetime) -> bool:
-    force_flag = os.getenv("FORCE_6H_SLATE", "0").strip() == "1"
-    return force_flag or (now_utc.hour % 6 == 0 and now_utc.minute < 35)
-
-
 def resolve_signature_stat(
     row: dict,
     global_sigs: dict[str, dict[str, float]],
     series_sigs: dict[tuple[str, str], dict[str, float]],
 ) -> tuple[str, dict[str, float] | None, str]:
     sport_val = str(row.get("sport") or "")
-    cricket = is_cricket_row(sport_val)
+    home_raw = str(row.get("home_team") or "")
+    away_raw = str(row.get("away_team") or "")
+    cricket = is_cricket_row(sport_val, home_raw, away_raw)
+    tier_label = classify_competition_tier(sport_val, "", home_raw, away_raw)
     point = float(row.get("point") or 0.0)
     odds = float(row.get("odds") or 0.0)
     sig = base_sig_key(row.get("outcome_name", "Over"), point, odds, cricket)
     g_stat = global_sigs.get(sig)
 
     if not cricket:
-        return sig, g_stat, ""
+        return sig, g_stat, f" [{tier_label}]"
 
     series_name = normalize_cricket_series(sport_val)
     s_stat = series_sigs.get((series_name, sig))
     if s_stat and s_stat["total"] >= SERIES_OVERRIDE_MIN_SETTLED:
         if not g_stat or abs(s_stat["win_pct"] - g_stat["win_pct"]) >= SERIES_OVERRIDE_MIN_DELTA_PCT:
             if s_stat["win_pct"] >= MIN_WIN_RATIO_PCT:
-                return f"{sig}|{series_name}", s_stat, f" [SERIES: {series_name}]"
+                return f"{sig}|{series_name}", s_stat, f" [{tier_label} • {series_name}]"
             return f"{sig}|{series_name}", None, ""
 
     if g_stat:
-        return sig, g_stat, " [CRICKET GLOBAL]"
+        return sig, g_stat, f" [{tier_label} • CRICKET]"
     return sig, None, ""
 
 
@@ -201,85 +275,23 @@ def classify_window(hours_out: float) -> str:
     return "24H"
 
 
-def pick_uncorrelated_legs(items: list[dict], max_legs: int = 3) -> list[dict]:
-    ranked = sorted(items, key=lambda x: (-x["rank_score"], -x["ev_pct"], x["hours"]))
-    selected: list[dict] = []
-    seen_matches: set[str] = set()
-    for item in ranked:
-        mid = str(item.get("match_id") or item.get("match"))
-        if mid in seen_matches:
-            continue
-        selected.append(item)
-        seen_matches.add(mid)
-        if len(selected) >= max_legs:
-            break
-    return selected
-
-
-def format_window_section(title: str, items: list[dict], max_singles: int = 8, max_acca_legs: int = 3) -> list[str]:
-    if not items:
-        return []
-    ranked = sorted(items, key=lambda x: (-x["rank_score"], -x["ev_pct"], x["hours"]))
-    lines = [f"\n<b>{title} ({len(ranked)} Qualified)</b>", "<u>Separated Singles Odds:</u>"]
-    for idx, x in enumerate(ranked[:max_singles], start=1):
-        single_ret = round(DEFAULT_STAKE_INR * x["odds"])
-        ev_sign = "+" if x["ev_pct"] >= 0 else ""
-        lines.append(
-            f"{idx}. {x['match']} — <b>{x['pick']}</b> | Odds: <b>{x['odds']:.2f}</b> "
-            f"(₹{DEFAULT_STAKE_INR:,}→₹{single_ret:,}) • {x['win_pct']}% ({x['record']}, WLB {x['wilson_pct']}%) "
-            f"• EV {ev_sign}{x['ev_pct']}% • {x['drift_tag']} • {x['units']} • {x['hours']}h"
-        )
-    if len(ranked) > max_singles:
-        lines.append(f"<i>...+{len(ranked) - max_singles} more qualified games in this window</i>")
-
-    acca_legs = pick_uncorrelated_legs(ranked, max_legs=max_acca_legs)
-    if len(acca_legs) >= 2:
-        combined_odds = 1.0
-        leg_labels = []
-        for leg in acca_legs:
-            combined_odds *= leg["odds"]
-            leg_labels.append(f"{leg['match']} ({leg['odds']:.2f})")
-        acca_ret = round(DEFAULT_STAKE_INR * combined_odds)
-        lines.append(
-            f"<u>Combined {len(acca_legs)}-Leg Acca Odds:</u> <b>{combined_odds:.2f}x</b> "
-            f"(₹{DEFAULT_STAKE_INR:,} → <b>₹{acca_ret:,}</b>)"
-        )
-        lines.append(f"<i>Legs: {' + '.join(leg_labels)}</i>")
-    return lines
-
-
-def build_six_hour_digest_message(now_utc: datetime, qualified_items: list[dict], total_scanned: int) -> str:
-    slot_tag = now_utc.strftime("%Y-%m-%d %H:00 UTC")
-    b6 = [x for x in qualified_items if x["window"] == "6H"]
-    b12 = [x for x in qualified_items if x["window"] == "12H"]
-    b24 = [x for x in qualified_items if x["window"] == "24H"]
-
-    out = [
-        f"<b>DREAM QUANTUM • 6H / 12H / 24H FULL DIGEST ({slot_tag})</b>",
-        f"24H Games Scanned: <b>{total_scanned}</b> | Qualified: <b>{len(qualified_items)}</b>",
-        f"Split: <b>6H:</b> {len(b6)} | <b>12H:</b> {len(b12)} | <b>24H:</b> {len(b24)}",
-    ]
-
-    if not qualified_items:
-        out.append("<i>No upcoming matches currently pass the win-rate, EV, and vig filters.</i>")
-        return "\n".join(out)
-
-    out.extend(format_window_section("0–6H WINDOW (IMMEDIATE)", b6, max_singles=8, max_acca_legs=3))
-    out.extend(format_window_section("6–12H WINDOW (MID-TERM)", b12, max_singles=8, max_acca_legs=3))
-    out.extend(format_window_section("12–24H WINDOW (NEXT SLATE)", b24, max_singles=8, max_acca_legs=3))
-
-    overall_legs = pick_uncorrelated_legs(qualified_items, max_legs=4)
-    if len(overall_legs) >= 2:
-        mega_odds = 1.0
-        for leg in overall_legs:
-            mega_odds *= leg["odds"]
-        mega_ret = round(DEFAULT_STAKE_INR * mega_odds)
-        out.append(
-            f"\n<b>ALL-WINDOWS TOP {len(overall_legs)}-LEG COMBINED ODDS:</b> <b>{mega_odds:.2f}x</b> "
-            f"(₹{DEFAULT_STAKE_INR:,} → <b>₹{mega_ret:,}</b>)"
-        )
-
-    return "\n".join(out)
+def build_single_game_telegram_card(item: dict) -> str:
+    est_ret = round(DEFAULT_STAKE_INR * float(item["odds"]))
+    ev_val = float(item["ev_pct"])
+    ev_sign = "+" if ev_val >= 0 else ""
+    opp_line = (
+        f" • Counter Odds: <b>{item['opp_odds']:.2f}</b>"
+        if item.get("opp_odds")
+        else ""
+    )
+    return "\n".join([
+        f"<b>OVRLINE SIGNAL • {item['sport_badge']} ({item['window']})</b>",
+        f"<b>{item['match']}</b>{item['tier_tag']}",
+        f"Kickoff: <b>{item['hours']}h</b> • Market: <b>{item['market_label']}</b>",
+        f"Odds: <b>{item['odds']:.2f}</b> (₹{DEFAULT_STAKE_INR:,} → <b>₹{est_ret:,}</b>){opp_line}",
+        f"Settled DB: <b>{item['win_pct']}%</b> ({item['record']}, WLB <b>{item['wilson_pct']}%</b>) • Implied: <b>{item['implied_pct']}%</b>",
+        f"Calibrated Edge: <b>{ev_sign}{ev_val}%</b> • Move: <b>{item['drift_tag']}</b> • Stake: <b>{item['units']}</b>",
+    ])
 
 
 def main() -> int:
@@ -298,7 +310,6 @@ def main() -> int:
     )
     global_tally: dict[str, dict[str, int]] = {}
     series_tally: dict[tuple[str, str], dict[str, int]] = {}
-    team_hist: dict[str, dict[str, float]] = {}
 
     for row in settled_res.data or []:
         sport_val = str(row.get("sport") or "")
@@ -310,7 +321,7 @@ def main() -> int:
         point = row.get("point")
         if odds <= 1.0 or point is None:
             continue
-        cricket = is_cricket_row(sport_val)
+        cricket = is_cricket_row(sport_val, home_raw, away_raw)
         key = base_sig_key(row.get("outcome_name", "Over"), float(point), odds, cricket)
         won = str(row.get("grade_status")).upper() == "WON"
 
@@ -322,28 +333,20 @@ def main() -> int:
             sb_bucket = series_tally.setdefault((s_name, key), {"wins": 0, "losses": 0})
             sb_bucket["wins" if won else "losses"] += 1
 
-        for team_txt in (home_raw, away_raw):
-            t_key = normalize_team_name(team_txt)
-            if t_key:
-                th = team_hist.setdefault(t_key, {"games": 0.0, "wins": 0.0, "pt_sum": 0.0})
-                th["games"] += 1.0
-                if won:
-                    th["wins"] += 1.0
-                th["pt_sum"] += float(point)
-
     global_sigs: dict[str, dict[str, float]] = {}
     for key, b in global_tally.items():
         total = b["wins"] + b["losses"]
         if total < MIN_SETTLED:
             continue
         win_pct = round(100.0 * b["wins"] / total, 1)
-        if win_pct >= MIN_WIN_RATIO_PCT:
+        wlb_pct = wilson_lower_bound_pct(b["wins"], total)
+        if win_pct >= MIN_WIN_RATIO_PCT and wlb_pct >= MIN_WILSON_PCT:
             global_sigs[key] = {
                 "wins": b["wins"],
                 "losses": b["losses"],
                 "total": total,
                 "win_pct": win_pct,
-                "wilson_pct": wilson_lower_bound_pct(b["wins"], total),
+                "wilson_pct": wlb_pct,
             }
 
     series_sigs: dict[tuple[str, str], dict[str, float]] = {}
@@ -351,12 +354,13 @@ def main() -> int:
         total = b["wins"] + b["losses"]
         if total >= SERIES_OVERRIDE_MIN_SETTLED:
             win_pct = round(100.0 * b["wins"] / total, 1)
+            wlb_pct = wilson_lower_bound_pct(b["wins"], total)
             series_sigs[s_key] = {
                 "wins": b["wins"],
                 "losses": b["losses"],
                 "total": total,
                 "win_pct": win_pct,
-                "wilson_pct": wilson_lower_bound_pct(b["wins"], total),
+                "wilson_pct": wlb_pct,
             }
 
     now = datetime.now(timezone.utc)
@@ -369,7 +373,6 @@ def main() -> int:
         .execute()
     )
 
-    # Track opening vs latest odds per (match_id, outcome_name, point) and compute overround/vig per (match_id, point)
     latest_by_pick: dict[tuple[str, str, str], dict] = {}
     opening_odds_map: dict[tuple[str, str, str], float] = {}
     opp_odds_map: dict[tuple[str, str, str], float] = {}
@@ -388,7 +391,7 @@ def main() -> int:
         latest_by_pick[pick_k] = row
 
         side_low = out_name.lower()
-        opp_side = "under" if side_low == "over" else ("over" if side_low == "under" else "")
+        opp_side = "under" if "over" in side_low else ("over" if "under" in side_low else "")
         if opp_side:
             opp_odds_map[(mid, opp_side, pt_str)] = odds_val
 
@@ -400,10 +403,8 @@ def main() -> int:
         pass
 
     active_pred_rows = []
-    all_qualified_items = []
     fresh_items = []
     new_alert_rows = []
-    total_scanned_24h = 0
 
     for pick_k, row in latest_by_pick.items():
         sport_val = str(row.get("sport") or "")
@@ -411,35 +412,49 @@ def main() -> int:
         away_raw = str(row.get("away_team") or "")
         if is_simulated_cricket(sport_val, home_raw, away_raw):
             continue
+
         ct_raw = row.get("commence_time")
         point = row.get("point")
         odds = float(row.get("odds") or 0)
         if not ct_raw or point is None or odds <= 1.0:
             continue
+
+        market_label, is_valid_market = format_market_label(
+            sport_val, str(row.get("outcome_name") or ""), float(point), home_raw, away_raw
+        )
+        if not is_valid_market or not market_label:
+            continue
+
         ct = datetime.fromisoformat(str(ct_raw).replace("Z", "+00:00"))
         hours_out = (ct - now).total_seconds() / 3600.0
         if hours_out <= 0 or hours_out > 24.0:
             continue
 
-        total_scanned_24h += 1
         sig_id, stat, tier_tag = resolve_signature_stat(row, global_sigs, series_sigs)
         if not stat:
             continue
 
-        win_pct = float(stat["win_pct"])
-        wilson_pct = float(stat.get("wilson_pct") or wilson_lower_bound_pct(int(stat["wins"]), int(stat["total"])))
-        ev_pct = compute_ev_pct(win_pct, odds)
-        if ev_pct < MIN_EV_PCT:
-            continue
-
         mid, side_low, pt_str = pick_k
-        opp_side = "under" if side_low == "over" else ("over" if side_low == "under" else "")
+        opp_side = "under" if "over" in side_low else ("over" if "under" in side_low else "")
+        opp_odds: float | None = None
+        implied_pct = round(100.0 / odds, 1)
         vig_pct = 0.0
+
         if opp_side and (mid, opp_side, pt_str) in opp_odds_map:
             opp_o = opp_odds_map[(mid, opp_side, pt_str)]
-            vig_pct = round(((1.0 / odds + 1.0 / opp_o) - 1.0) * 100.0, 1)
+            opp_odds = opp_o
+            raw_sum = (1.0 / odds) + (1.0 / opp_o)
+            vig_pct = round((raw_sum - 1.0) * 100.0, 1)
             if vig_pct > MAX_VIG_PCT:
                 continue
+            implied_pct = round(((1.0 / odds) / raw_sum) * 100.0, 1)
+
+        win_pct = float(stat["win_pct"])
+        wilson_pct = float(stat.get("wilson_pct") or wilson_lower_bound_pct(int(stat["wins"]), int(stat["total"])))
+        cal_prob_pct = compute_calibrated_prob_pct(win_pct, wilson_pct, implied_pct)
+        ev_pct = compute_ev_pct(cal_prob_pct, odds)
+        if ev_pct < MIN_EV_PCT:
+            continue
 
         open_o = opening_odds_map.get(pick_k, odds)
         drift_delta = round(odds - open_o, 2)
@@ -450,30 +465,16 @@ def main() -> int:
         else:
             drift_tag = f"Steady({odds:.2f})"
 
-        h_hist = team_hist.get(normalize_team_name(home_raw))
-        a_hist = team_hist.get(normalize_team_name(away_raw))
-        form_bits = []
-        for h_item in (h_hist, a_hist):
-            if h_item and h_item["games"] >= 2:
-                avg_line = h_item["pt_sum"] / h_item["games"]
-                form_bits.append(f"line~{avg_line:.1f}")
-        form_note = f" [{'/'.join(form_bits)}]" if form_bits else ""
-
         steam_bonus = 4.0 if drift_delta <= -0.05 else (-2.0 if drift_delta >= 0.05 else 0.0)
         vig_penalty = max(0.0, vig_pct - 6.0) * 0.35
         rank_score = round(wilson_pct * 0.55 + ev_pct * 0.45 + steam_bonus - vig_penalty, 2)
         units = recommended_units(ev_pct, wilson_pct)
 
+        cricket = is_cricket_row(sport_val, home_raw, away_raw)
+        sport_badge = "CRICKET" if cricket else "FOOTBALL / SPORT"
         alert_key = f"{mid}|{sig_id}"
-        cricket = is_cricket_row(sport_val)
-        sport_prefix = "[CRIC] " if cricket else ""
-        pick_txt = (
-            f"Winner: {row.get('outcome_name')}"
-            if cricket and float(point) == 0.0
-            else f"{row.get('outcome_name')} {point}"
-        )
-
         window_bucket = classify_window(hours_out)
+
         active_pred_rows.append({
             "alert_key": alert_key,
             "match_id": mid,
@@ -481,10 +482,10 @@ def main() -> int:
             "away_team": away_raw,
             "commence_time": ct.isoformat(),
             "window_bucket": window_bucket,
-            "outcome_name": row.get("outcome_name"),
+            "outcome_name": market_label,
             "point": float(point),
             "odds": float(odds),
-            "win_pct": win_pct,
+            "win_pct": cal_prob_pct,
             "wins": int(stat["wins"]),
             "losses": int(stat["losses"]),
             "updated_at": now.isoformat(),
@@ -494,11 +495,15 @@ def main() -> int:
             "alert_key": alert_key,
             "match_id": mid,
             "window": window_bucket,
-            "match": f"{sport_prefix}{home_raw} vs {away_raw}",
-            "pick": f"{pick_txt}{tier_tag}{form_note}",
+            "sport_badge": sport_badge,
+            "tier_tag": tier_tag,
+            "match": f"{home_raw} vs {away_raw}",
+            "market_label": market_label,
             "hours": round(hours_out, 1),
             "win_pct": win_pct,
             "wilson_pct": wilson_pct,
+            "implied_pct": implied_pct,
+            "cal_prob_pct": cal_prob_pct,
             "ev_pct": ev_pct,
             "rank_score": rank_score,
             "drift_tag": drift_tag,
@@ -506,8 +511,8 @@ def main() -> int:
             "settled": int(stat["total"]),
             "record": f"{int(stat['wins'])}W-{int(stat['losses'])}L",
             "odds": odds,
+            "opp_odds": opp_odds,
         }
-        all_qualified_items.append(item)
 
         if alert_key not in already_sent:
             fresh_items.append(item)
@@ -517,63 +522,31 @@ def main() -> int:
         sb.table("pattern_predictions").delete().lt("commence_time", now.isoformat()).execute()
         if active_pred_rows:
             sb.table("pattern_predictions").upsert(active_pred_rows, on_conflict="alert_key").execute()
-            print(f"Synced {len(active_pred_rows)} active 6H/12H/24H predictions to pattern_predictions.")
+            print(f"Synced {len(active_pred_rows)} qualified predictions to pattern_predictions.")
     except Exception as exc:
         print(f"Note: pattern_predictions sync ({exc}).")
 
-    if is_six_hour_digest_slot(now):
-        force_now = os.getenv("FORCE_6H_SLATE", "0").strip() == "1"
-        slate_key = f"6h_slate|{now.strftime('%Y-%m-%d|%H')}"
-        if force_now or slate_key not in already_sent:
-            digest_msg = build_six_hour_digest_message(now, all_qualified_items, total_scanned_24h)
-            tg_digest_ok = send_telegram(digest_msg)
-            print(f"6H/12H/24H full digest dispatch ({slate_key}): Telegram={tg_digest_ok}.")
-            if tg_digest_ok and not force_now:
-                try:
-                    sb.table("sent_prediction_alerts").upsert(
-                        [{"alert_key": slate_key, "payload": json.dumps({"slot": slate_key})}],
-                        on_conflict="alert_key",
-                    ).execute()
-                except Exception:
-                    pass
-
-    if not new_alert_rows:
-        print("No new 6H/12H/24H pattern alerts to dispatch.")
+    if not fresh_items:
+        print("No new qualified single-game alerts to dispatch.")
         return 0
 
-    f6 = [x for x in fresh_items if x["window"] == "6H"]
-    f12 = [x for x in fresh_items if x["window"] == "12H"]
-    f24 = [x for x in fresh_items if x["window"] == "24H"]
+    fresh_items.sort(key=lambda x: (-x["rank_score"], -x["ev_pct"], x["hours"]))
 
-    lines = [
-        "<b>DREAM QUANTUM • NEW 6H / 12H / 24H SIGNALS</b>",
-        f"New Signals: <b>{len(fresh_items)}</b> (6H: {len(f6)} | 12H: {len(f12)} | 24H: {len(f24)})",
-    ]
-    lines.extend(format_window_section("0–6H NEW SELECTIONS", f6, max_singles=8, max_acca_legs=3))
-    lines.extend(format_window_section("6–12H NEW SELECTIONS", f12, max_singles=8, max_acca_legs=3))
-    lines.extend(format_window_section("12–24H NEW SELECTIONS", f24, max_singles=8, max_acca_legs=3))
+    dispatched_keys: list[str] = []
+    for item in fresh_items:
+        single_msg = build_single_game_telegram_card(item)
+        plain_msg = re.sub(r"<[^>]+>", "", single_msg).replace("&amp;", "&")
+        tg_ok = send_telegram(single_msg)
+        mail_ok = send_email(f"Ovrline Signal: {item['match']} ({item['market_label']})", plain_msg)
+        print(f"Single-game alert [{item['match']}] -> Telegram={tg_ok}, Email={mail_ok}")
+        if tg_ok or mail_ok:
+            dispatched_keys.append(item["alert_key"])
+        time.sleep(0.4)
 
-    top_fresh = pick_uncorrelated_legs(fresh_items, max_legs=3)
-    if len(top_fresh) >= 2:
-        acca_odds = 1.0
-        for leg in top_fresh:
-            acca_odds *= leg["odds"]
-        est_inr = round(DEFAULT_STAKE_INR * acca_odds)
-        lines.append(
-            f"\n<b>CROSS-WINDOW TOP {len(top_fresh)}-LEG COMBINED ODDS:</b> <b>{acca_odds:.2f}x</b> "
-            f"(₹{DEFAULT_STAKE_INR:,} → <b>₹{est_inr:,}</b>)"
-        )
-
-    tg_msg = "\n".join(lines)
-    plain_msg = re.sub(r"<[^>]+>", "", tg_msg).replace("&amp;", "&")
-
-    tg_ok = send_telegram(tg_msg)
-    mail_ok = send_email("Dream Quantum: New 6H/12H/24H Odds Signals", plain_msg)
-    print(f"Dispatched {len(new_alert_rows)} new alerts (Telegram={tg_ok}, Email={mail_ok}).")
-
-    if tg_ok or mail_ok:
+    if dispatched_keys:
+        rows_to_mark = [r for r in new_alert_rows if r["alert_key"] in set(dispatched_keys)]
         try:
-            sb.table("sent_prediction_alerts").upsert(new_alert_rows, on_conflict="alert_key").execute()
+            sb.table("sent_prediction_alerts").upsert(rows_to_mark, on_conflict="alert_key").execute()
         except Exception as exc:
             print(f"Note: sent_prediction_alerts upsert ({exc}).")
 
@@ -582,3 +555,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
