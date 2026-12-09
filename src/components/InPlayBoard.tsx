@@ -347,15 +347,17 @@ function ExpandableGameRow({
 
       {/* Expandable Markets Drawer inside this Game */}
       {expanded && (
-        <div className="border-t border-[#e2e8f0] dark:border-slate-700/80 bg-[#f8fafc] dark:bg-slate-950/80 p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-neutral-600 dark:text-slate-300">
-            <span>
-              Odds Markets {"\u00B7"} <b className="text-neutral-950 dark:text-white">{game.matchTitle}</b>
+        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/95 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono text-slate-600 dark:text-slate-300 min-w-0">
+            <span className="truncate min-w-0">
+              Odds Markets {"\u00B7"} <b className="text-slate-900 dark:text-slate-100">{game.matchTitle}</b>
             </span>
-            <span>Green = Strong Edge {"\u00B7"} Blue = Normal Edge</span>
+            <span className="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400">
+              Green = Strong · Blue = Normal
+            </span>
           </div>
 
-          <div className="rounded-xl border border-[#cbd5e1] dark:border-slate-700/80 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
             {/* Bookmaker Market Header (e.g. Kenya - Elite Men's T20 (Match Winner)) */}
             <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-neutral-100/90 dark:bg-slate-800/90 border-b border-[#e2e8f0] dark:border-slate-700/80">
               <div className="font-sans text-xs sm:text-[13px] font-bold text-neutral-950 dark:text-white truncate">
