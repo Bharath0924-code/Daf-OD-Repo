@@ -72,6 +72,7 @@ export function estimateLivePattern(
   index: LivePatternIndex,
   q: { sport: string; marketKey: string; selection: string; line: number; minute: number; goalsSoFar: number; odds: number }
 ): LivePatternEstimate | null {
+  if (!/^OU_/i.test(q.marketKey)) return null;
   const band = liveOddsBand(q.odds);
   const bucket = Math.floor(q.minute / 10) * 10;
   let wins = 0;
