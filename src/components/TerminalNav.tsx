@@ -100,7 +100,7 @@ export default function TerminalNav() {
           >
             <svg
               viewBox="0 0 64 64"
-              className="w-10 h-10 sm:w-11 sm:h-11 w-8 h-8 shrink-0 block self-center drop-shadow-[0_2px_6px_rgba(245,158,11,0.28)]"
+              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 block self-center drop-shadow-[0_2px_6px_rgba(245,158,11,0.28)]"
               fill="none"
             >
               <defs>

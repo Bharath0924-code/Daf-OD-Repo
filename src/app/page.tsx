@@ -2832,11 +2832,11 @@ const latestTickMs = useMemo(() => {
           <div className="flex items-center gap-3 justify-self-start">
             <div>
               <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
-                                  <div className="inline-flex items-center justify-center gap-4 rounded-2xl bg-[#0b1118] px-5 py-3 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0 text-xl sm:text-2xl font-extrabold">
+                                  <div className="inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#0b1118] px-3.5 py-2 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0 max-w-full">
                     <img
                       src="/dq-icon.png"
                       alt="Dream Quantum Logo"
-                      className="h-14 sm:h-16 w-auto object-contain self-center shrink-0"
+                      className="h-9 sm:h-10 w-auto max-w-[160px] object-contain self-center shrink-0"
                     />
                     <img
                       src="/dq-wordmark.png"
@@ -2855,7 +2855,7 @@ const latestTickMs = useMemo(() => {
           </div>
 
           <div className="justify-self-center flex items-center justify-center">
-            <div className="h-16 w-40 sm:h-20 sm:w-52 lg:h-24 lg:w-64 rounded-2xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+            <div className="h-11 w-28 sm:h-12 sm:w-32 lg:h-14 lg:w-36 rounded-xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
               <div className="relative h-full w-full overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
