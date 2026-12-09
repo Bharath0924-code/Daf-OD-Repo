@@ -291,12 +291,28 @@ def fetch_google_final_score(home: str, away: str, sport: str, commence_iso: str
 
 
 def fetch_all_live_and_finished_scores() -> list[dict]:
-    espn = fetch_espn_scores()
-    sofa = fetch_sofascore_scores()
-    print(f"Source counts -> Sofascore: {len(sofa)} | ESPN: {len(espn)}")
-    return sofa + espn
+    from collections import Counter
+    from unified_scores_fetcher import fetch_all_sport_scores
 
-
+    unified = fetch_all_sport_scores()
+    adapted = [
+        {
+            "source": r["source"],
+            "sport": r["sport"],
+            "league": r["league"],
+            "start_time": r["start_time"],
+            "home": r["home"],
+            "away": r["away"],
+            "home_goals": int(r["home_score"]),
+            "away_goals": int(r["away_score"]),
+            "completed": bool(r["completed"]),
+            "clock": r["clock"],
+        }
+        for r in unified
+        if r["sport"] != "cricket"
+    ]
+    print("Unified sport counts ->", dict(Counter(r["sport"] for r in adapted)))
+    return adapted
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()

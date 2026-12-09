@@ -168,34 +168,25 @@ def _fetch_cricketdata_events() -> list[dict]:
 
 
 def fetch_finished_cricket_events() -> list[dict]:
-    seen_ids: set[int] = set()
-    finished: list[dict] = []
-    now = datetime.now(timezone.utc)
-    for offset in (0, -1, -2):
-        day_str = (now + timedelta(days=offset)).strftime("%Y-%m-%d")
-        for suffix in ("", "/inverse"):
-            url = f"https://api.sofascore.com/api/v1/sport/cricket/scheduled-events/{day_str}{suffix}"
-            try:
-                resp = requests.get(url, headers=SOFASCORE_HEADERS, timeout=20)
-                if not resp.ok:
-                    continue
-                data = resp.json()
-                for ev in data.get("events") or []:
-                    eid = ev.get("id")
-                    if eid in seen_ids:
-                        continue
-                    status_type = str(((ev.get("status") or {}).get("type") or "")).lower()
-                    if status_type in ("finished", "ended", "closed"):
-                        if eid is not None:
-                            seen_ids.add(eid)
-                        finished.append(ev)
-            except Exception as exc:
-                print(f"[cricket_grader] Error fetching {day_str}{suffix}: {exc}")
-    cd_finished = _fetch_cricketdata_events()
-    if cd_finished:
-        finished.extend(cd_finished)
-    return finished
+    from unified_scores_fetcher import fetch_all_sport_scores
 
+    rows = fetch_all_sport_scores(sports=["cricket"])
+    finished: list[dict] = []
+    for r in rows:
+        if not r.get("completed"):
+            continue
+        w_side = r.get("winner_side")
+        winner_code = 1 if w_side == "Home" else (2 if w_side == "Away" else None)
+        finished.append({
+            "id": r["id"],
+            "homeTeam": {"name": r["home"]},
+            "awayTeam": {"name": r["away"]},
+            "winnerCode": winner_code,
+            "homeScore": {"current": r["home_score"]} if r["home_score"] > 0 else {},
+            "awayScore": {"current": r["away_score"]} if r["away_score"] > 0 else {},
+            "note": r.get("note") or "",
+        })
+    return finished
 
 def determine_winner_side(ev: dict, home_team: str, away_team: str) -> str | None:
     ev_home = ((ev.get("homeTeam") or {}).get("name") or "")
