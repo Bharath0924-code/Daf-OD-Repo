@@ -297,7 +297,7 @@ function ExpandableGameRow({
             {/* Team Names */}
             <div
               title={game.awayTeam ? `${game.homeTeam} vs ${game.awayTeam}` : game.homeTeam}
-              className="min-w-0 truncate font-sans text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-neutral-950 dark:text-white"
+              className="min-w-0 flex-1 truncate font-sans text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-neutral-950 dark:text-white pr-1"
             >
               {game.awayTeam ? (
                 <>
@@ -312,15 +312,15 @@ function ExpandableGameRow({
               )}
             </div>
 
-            {/* Expand Symbol */}
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-neutral-100 dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 text-[9px] font-bold text-neutral-800 dark:text-slate-200 shrink-0">
-              {expanded ? "\u25B2" : "\u25BC"}
-            </span>
-
-            {/* Markets Count */}
-            <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10.5px] font-mono font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
-              {game.markets.length} {game.markets.length === 1 ? "mkt" : "mkts"}
-            </span>
+            {/* Expand Symbol + Markets Count */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[9px] font-bold text-slate-800 dark:text-slate-100 shrink-0">
+                {expanded ? "\u25B2" : "\u25BC"}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10.5px] font-mono font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                {game.markets.length} {game.markets.length === 1 ? "mkt" : "mkts"}
+              </span>
+            </div>
           </div>
 
           {/* Right Status & Edge Pills */}
@@ -840,7 +840,7 @@ export function InPlayBoard({
             {/* 2nd Row: Single-line flex layout so Signal pills never wrap awkwardly */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-200 dark:border-slate-800 text-[11px] font-sans">
               {/* Part 1 (Left): Merged Signals Segment on a single line */}
-              <div className="inline-flex items-center whitespace-nowrap rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
+              <div className="inline-flex items-center whitespace-nowrap rounded-lg border border-neutral-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/95 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
                 {SIGNALS.map((s) => (
                   <button
                     key={s}
@@ -850,7 +850,7 @@ export function InPlayBoard({
                     className={`px-2 py-1 first:rounded-l-md last:rounded-r-md font-semibold transition-colors cursor-pointer ${
                       signal === s
                         ? "bg-neutral-900 dark:bg-emerald-600 text-white shadow-2xs"
-                        : "text-neutral-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/70"
+                        : "text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700"
                     }`}
                   >
                     {s === "ALL" ? `All signals (${sportItems.length})` : `${s} ${counts[s]}`}
@@ -859,14 +859,14 @@ export function InPlayBoard({
               </div>
 
 {/* Part 2 (Center): Merged Edge Tiers Segment */}
-              <div className="inline-flex items-center justify-self-start lg:justify-self-center rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700">
+              <div className="inline-flex items-center justify-self-start lg:justify-self-center rounded-lg border border-neutral-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/95 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700">
                 <button
                   type="button"
                   onClick={() => setTierFilter("ALL")}
                   className={`px-2.5 py-1 rounded-l-md font-semibold transition-colors cursor-pointer shrink-0 ${
                     tierFilter === "ALL"
                       ? "bg-neutral-900 dark:bg-slate-700 text-white shadow-2xs"
-                      : "text-neutral-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/70"
+                      : "text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700"
                   }`}
                 >
                   All tiers
@@ -896,20 +896,20 @@ export function InPlayBoard({
               </div>
 
               {/* Part 3 (Right): Merged Expand / Collapse & Sort Segment */}
-              <div className="inline-flex items-center justify-self-start lg:justify-self-end rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-100/80 dark:bg-slate-800/80 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
+              <div className="inline-flex items-center justify-self-start lg:justify-self-end rounded-lg border border-neutral-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/95 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
                 {groupedGames.length > 0 && (
                   <>
                     <button
                       type="button"
                       onClick={() => expandOrCollapseAll(true)}
-                      className="px-2.5 py-1 rounded-l-md font-semibold text-neutral-800 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-l-md font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                     >
                       Expand All
                     </button>
                     <button
                       type="button"
                       onClick={() => expandOrCollapseAll(false)}
-                      className="px-2.5 py-1 font-semibold text-neutral-800 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                      className="px-2.5 py-1 font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                     >
                       Collapse All
                     </button>
