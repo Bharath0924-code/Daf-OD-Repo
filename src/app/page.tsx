@@ -3528,7 +3528,7 @@ const latestTickMs = useMemo(() => {
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
             >
-              In-Play ({liveTrackerItems.length > 0 ? liveTrackerItems.length : Math.max(liveTrackerItems.length, liveScores.length)})
+              In-Play ({liveTrackerItems.length > 0 ? liveTrackerItems.length : liveMatchCount})
             </button>
           </div>
 

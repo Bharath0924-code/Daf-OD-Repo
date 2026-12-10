@@ -839,34 +839,53 @@ export function InPlayBoard({
 
             {/* 2nd Row: Single-line flex layout so Signal pills never wrap awkwardly */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-200 dark:border-slate-800 text-[11px] font-sans">
-              {/* Part 1 (Left): Merged Signals Segment on a single line */}
-              <div className="inline-flex items-center whitespace-nowrap rounded-lg border border-neutral-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/95 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
-                {SIGNALS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={signal === s}
-                    onClick={() => setSignal(s)}
-                    className={`px-2 py-1 first:rounded-l-md last:rounded-r-md font-semibold transition-colors cursor-pointer ${
-                      signal === s
-                        ? "bg-neutral-900 dark:bg-emerald-600 text-white shadow-2xs"
-                        : "text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700"
-                    }`}
-                  >
-                    {s === "ALL" ? `All signals (${sportItems.length})` : `${s} ${counts[s]}`}
-                  </button>
-                ))}
+              {/* Part 1 (Left): Semantic Signal Tabs (All=Dark Blue, ENTER=Green, WAIT=Orange, AVOID=Red, STALE=Slate) */}
+              <div className="inline-flex items-center whitespace-nowrap rounded-lg border border-neutral-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 p-0.5 divide-x divide-neutral-300 dark:divide-slate-800 shrink-0">
+                {SIGNALS.map((s) => {
+                  const isActive = signal === s;
+                  const toneClass =
+                    s === "ALL"
+                      ? isActive
+                        ? "bg-blue-900 dark:bg-blue-800 text-white shadow-2xs"
+                        : "text-blue-900 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/60"
+                      : s === "ENTER"
+                      ? isActive
+                        ? "bg-emerald-600 dark:bg-emerald-600 text-white shadow-2xs"
+                        : "text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
+                      : s === "WAIT"
+                      ? isActive
+                        ? "bg-amber-600 dark:bg-amber-600 text-white shadow-2xs"
+                        : "text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/60"
+                      : s === "AVOID"
+                      ? isActive
+                        ? "bg-rose-600 dark:bg-rose-600 text-white shadow-2xs"
+                        : "text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60"
+                      : isActive
+                      ? "bg-slate-700 dark:bg-slate-600 text-white shadow-2xs"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800";
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setSignal(s)}
+                      className={`px-2.5 py-1 first:rounded-l-md last:rounded-r-md font-semibold transition-colors cursor-pointer ${toneClass}`}
+                    >
+                      {s === "ALL" ? `All signals (${sportItems.length})` : `${s} ${counts[s]}`}
+                    </button>
+                  );
+                })}
               </div>
 
-{/* Part 2 (Center): Merged Edge Tiers Segment */}
-              <div className="inline-flex items-center justify-self-start lg:justify-self-center rounded-lg border border-neutral-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/95 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700">
+              {/* Part 2 (Center): Merged Edge Tiers Segment */}
+              <div className="inline-flex items-center justify-self-start lg:justify-self-center rounded-lg border border-neutral-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 p-0.5 divide-x divide-neutral-300 dark:divide-slate-800">
                 <button
                   type="button"
                   onClick={() => setTierFilter("ALL")}
                   className={`px-2.5 py-1 rounded-l-md font-semibold transition-colors cursor-pointer shrink-0 ${
                     tierFilter === "ALL"
-                      ? "bg-neutral-900 dark:bg-slate-700 text-white shadow-2xs"
-                      : "text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700"
+                      ? "bg-slate-800 dark:bg-slate-700 text-white shadow-2xs"
+                      : "text-slate-800 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800"
                   }`}
                 >
                   All tiers
@@ -896,48 +915,72 @@ export function InPlayBoard({
               </div>
 
               {/* Part 3 (Right): Merged Expand / Collapse & Sort Segment */}
-              <div className="inline-flex items-center justify-self-start lg:justify-self-end rounded-lg border border-neutral-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/95 p-0.5 divide-x divide-neutral-200 dark:divide-slate-700 shrink-0">
+              <div className="inline-flex items-center justify-self-start lg:justify-self-end rounded-lg border border-neutral-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 p-0.5 divide-x divide-neutral-300 dark:divide-slate-800 shrink-0">
                 {groupedGames.length > 0 && (
                   <>
                     <button
                       type="button"
                       onClick={() => expandOrCollapseAll(true)}
-                      className="px-2.5 py-1 rounded-l-md font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-l-md font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                     >
                       Expand All
                     </button>
                     <button
                       type="button"
                       onClick={() => expandOrCollapseAll(false)}
-                      className="px-2.5 py-1 font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                      className="px-2.5 py-1 font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                     >
                       Collapse All
                     </button>
                   </>
                 )}
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-neutral-600 dark:text-slate-400 font-medium shrink-0">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-r-md bg-white dark:bg-slate-900 text-neutral-700 dark:text-slate-300 font-medium shrink-0">
                   <span>Sort</span>
                   <select
                     value={sort}
                     onChange={(e) => setSort(e.target.value as "SIGNAL" | "EDGE" | "ODDS")}
-                    className="bg-transparent text-neutral-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer"
+                    className="bg-transparent text-neutral-950 dark:text-white font-semibold focus:outline-none cursor-pointer"
                   >
-                    <option value="SIGNAL">Signal</option>
-                    <option value="EDGE">Edge</option>
-                    <option value="ODDS">Odds</option>
+                    <option value="SIGNAL" className="bg-white text-neutral-900 dark:bg-slate-900 dark:text-slate-100">Signal</option>
+                    <option value="EDGE" className="bg-white text-neutral-900 dark:bg-slate-900 dark:text-slate-100">Edge</option>
+                    <option value="ODDS" className="bg-white text-neutral-900 dark:bg-slate-900 dark:text-slate-100">Odds</option>
                   </select>
                 </label>
               </div>
             </div>
-
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={`Search live ${pretty(sport).toLowerCase()} match, tournament, or market...`}
-              className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-neutral-900 dark:text-slate-100 placeholder:text-neutral-400 dark:placeholder:text-slate-500 outline-none focus:border-emerald-600"
-            />
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <svg
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 dark:text-slate-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.35-4.35" />
+                </svg>
+                <input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder={`Search live ${pretty(sport).toLowerCase()} match, tournament, or market...`}
+                  className="w-full rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-3 py-1.5 text-xs text-neutral-900 dark:text-slate-100 placeholder:text-neutral-400 dark:placeholder:text-slate-400 outline-none focus:border-emerald-600"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={runDiagnostics}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#cbd5e1] dark:border-slate-700 bg-neutral-100 dark:bg-slate-800 text-xs font-bold text-neutral-900 dark:text-slate-100 hover:bg-neutral-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap"
+              >
+                Run diagnostics
+              </button>
+            </div>
           </div>
+
 
           {/* Expandable / Collapsible Live Games List */}
           {loading && all.length === 0 ? (
@@ -970,28 +1013,36 @@ export function InPlayBoard({
               <div className="text-xs text-neutral-600 dark:text-slate-400">
                 Select another sport pill above to view active in-play matches and expandable odds markets.
               </div>
-              <button
-                type="button"
-                onClick={runDiagnostics}
-                className="px-3 py-1.5 rounded-lg border border-[#cbd5e1] dark:border-slate-700 text-xs font-bold hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Run diagnostics
-              </button>
-              {diag && (
-                <ul className="max-w-md mx-auto text-left text-xs font-mono space-y-1 pt-2">
-                  {diag.map((d) => (
-                    <li
-                      key={d.table}
-                      className={`flex justify-between gap-3 rounded-lg px-2 py-1 ${
-                        d.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"
-                      }`}
-                    >
-                      <span>{d.table}</span>
-                      <span>{d.ok ? `${d.rows ?? "?"} rows` : d.error ?? "failed"}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+
+            </div>
+          )}
+          {diag && (
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700 p-3 space-y-2 shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-700 dark:text-slate-300">
+                  Diagnostics Status
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDiag(null)}
+                  className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-left text-xs font-mono">
+                {diag.map((d) => (
+                  <li
+                    key={d.table}
+                    className={`flex justify-between gap-3 rounded-lg px-2.5 py-1.5 ${
+                      d.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"
+                    }`}
+                  >
+                    <span>{d.table}</span>
+                    <span>{d.ok ? `${d.rows ?? "?"} rows` : d.error ?? "failed"}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
