@@ -310,7 +310,7 @@ export default function PredictionsPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Team, league, market..."
                 className="w-full bg-zinc-950 border border-zinc-800 focus:border-zinc-600 rounded px-3 py-1.5 text-zinc-100 placeholder:text-zinc-600 outline-none"
-              />
+               id="src-app-predictions-page-searchquery-1" name="searchQuery" />
             </label>
 
             <label className="space-y-1">
@@ -321,7 +321,7 @@ export default function PredictionsPage() {
                 value={minSamples}
                 onChange={(e) => setMinSamples(Math.max(0, Number(e.target.value) || 0))}
                 className="w-full bg-zinc-950 border border-zinc-800 focus:border-zinc-600 rounded px-3 py-1.5 text-zinc-100 outline-none"
-              />
+               id="src-app-predictions-page-minsamples-2" name="minSamples" />
             </label>
 
             <label className="space-y-1">
@@ -332,7 +332,7 @@ export default function PredictionsPage() {
                 value={minEdge}
                 onChange={(e) => setMinEdge(Number(e.target.value))}
                 className="w-full bg-zinc-950 border border-zinc-800 focus:border-zinc-600 rounded px-3 py-1.5 text-zinc-100 outline-none"
-              />
+               id="src-app-predictions-page-minedge-3" name="minEdge" />
             </label>
 
             <label className="space-y-1">
@@ -344,7 +344,7 @@ export default function PredictionsPage() {
                 value={stakeUnits}
                 onChange={(e) => setStakeUnits(Math.max(0.25, Number(e.target.value) || 1))}
                 className="w-full bg-zinc-950 border border-zinc-800 focus:border-zinc-600 rounded px-3 py-1.5 text-zinc-100 outline-none"
-              />
+               id="src-app-predictions-page-stakeunits-4" name="stakeUnits" />
             </label>
           </div>
         </section>

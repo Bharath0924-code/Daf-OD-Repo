@@ -6,7 +6,7 @@ type ThemeMode = "dark" | "light";
 type FontScale = "tiny" | "small" | "normal";
 
 const FONT_PX: Record<FontScale, string> = {
-  tiny: "11.5px",
+  tiny: "10.25px",
   small: "13.5px",
   normal: "15.5px",
 };

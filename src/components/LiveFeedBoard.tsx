@@ -174,52 +174,150 @@ function Ladder({ game }: { game: LiveGame }) {
   );
 }
 
+function getLanePillStyle(l: LiveLane, active: boolean): string {
+  if (!active) {
+    return "bg-slate-200/80 text-slate-700 border border-slate-300/80 hover:bg-slate-300/70 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700";
+  }
+  switch (l) {
+    case "PRE_MATCH":
+      return "bg-indigo-600 text-white border border-indigo-700 dark:bg-indigo-500 dark:text-slate-950 dark:border-indigo-400";
+    case "LIVE":
+      return "bg-emerald-600 text-white border border-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400";
+    case "HALFTIME":
+      return "bg-amber-600 text-white border border-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-400";
+    case "AWAITING":
+      return "bg-amber-700 text-white border border-amber-800 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-400";
+    case "SETTLED":
+      return "bg-emerald-700 text-white border border-emerald-800 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400";
+    case "GRADED":
+      return "bg-sky-600 text-white border border-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:border-sky-400";
+  }
+}
+
+function getLaneLabelBadge(l: LiveLane): string {
+  switch (l) {
+    case "PRE_MATCH":
+      return "text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/70 dark:border-indigo-800";
+    case "LIVE":
+      return "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/70 dark:border-emerald-800";
+    case "HALFTIME":
+      return "text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/70 dark:border-amber-800";
+    case "AWAITING":
+      return "text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/70 dark:border-amber-800";
+    case "SETTLED":
+      return "text-emerald-800 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/70 dark:border-emerald-800";
+    case "GRADED":
+      return "text-sky-700 bg-sky-50 border-sky-200 dark:text-sky-300 dark:bg-sky-950/70 dark:border-sky-800";
+  }
+}
+
+function GreenSignalBars() {
+  return (
+    <span className="inline-flex items-end gap-[1.5px] h-2.5 px-1 py-0.5 rounded bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/70 dark:border-emerald-800 align-middle" title="Live feed active">
+      <span className="w-[2px] h-1 rounded-[0.5px] bg-emerald-600 dark:bg-emerald-400" />
+      <span className="w-[2px] h-1.5 rounded-[0.5px] bg-emerald-600 dark:bg-emerald-400" />
+      <span className="w-[2px] h-2 rounded-[0.5px] bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
+    </span>
+  );
+}
+
+function SportSymbol({ sport }: { sport: string }) {
+  const s = String(sport || "").toUpperCase();
+  const icon =
+    s.includes("FOOTBALL") || s.includes("SOCCER") ? "\u26bd" :
+    s.includes("CRICKET") ? "\U0001f3cf" :
+    s.includes("TENNIS") ? "\U0001f3be" :
+    s.includes("BASKETBALL") ? "\U0001f3c0" :
+    s.includes("VOLLEYBALL") ? "\U0001f3d0" :
+    s.includes("BADMINTON") ? "\U0001f3f8" :
+    s.includes("TABLE") ? "\U0001f3d3" :
+    s.includes("HOCKEY") ? "\U0001f3d2" : "\U0001f310";
+  return <span className="text-sm leading-none inline-block align-middle" aria-hidden="true">{icon}</span>;
+}
+
+function getAutoPillStyle(l: LiveLane, sec: number, active: boolean): string {
+  if (sec === 0) {
+    return active
+      ? "bg-rose-500 text-white border border-rose-600 dark:bg-rose-500 dark:text-slate-950 dark:border-rose-400"
+      : "bg-rose-100/90 text-rose-700 border border-rose-200 hover:bg-rose-200/80 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/80 dark:hover:bg-rose-900/80";
+  }
+  if (!active) {
+    return "bg-slate-200/80 text-slate-700 border border-slate-300/80 hover:bg-slate-300/70 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700";
+  }
+  return getLanePillStyle(l, true);
+}
+
+function getLaneTabSurface(l: LiveLane, active: boolean): string {
+  if (!active) {
+    return "bg-white text-slate-700 border border-slate-300/90 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700";
+  }
+  switch (l) {
+    case "PRE_MATCH":
+      return "bg-indigo-600 text-white border border-indigo-700 dark:bg-indigo-500 dark:text-slate-950 dark:border-indigo-400";
+    case "LIVE":
+      return "bg-emerald-600 text-white border border-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400";
+    case "HALFTIME":
+      return "bg-amber-600 text-white border border-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-400";
+    case "AWAITING":
+      return "bg-amber-700 text-white border border-amber-800 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-400";
+    case "SETTLED":
+      return "bg-emerald-700 text-white border border-emerald-800 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400";
+    case "GRADED":
+      return "bg-sky-600 text-white border border-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:border-sky-400";
+  }
+}
+
 function GameRow({ game, open, onToggle }: { game: LiveGame; open: boolean; onToggle: () => void }) {
   const live = game.lane === "LIVE" || game.lane === "HALFTIME";
   const f = freshness(game.lastOddsAgeSec);
   return (
-    <div className="border-t border-[#e5e9ef]">
+    <div className="border-t border-slate-500 dark:border-slate-600">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full text-left flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-3 hover:bg-[#f8fafc] cursor-pointer"
+        className="w-full text-left flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-1.5 hover:bg-[#f8fafc] cursor-pointer"
       >
-        <div className="w-24 shrink-0">
-          {game.lane === "LIVE" && <span className="px-2 py-0.5 rounded-full bg-rose-700 text-white text-[11px] font-bold">● LIVE</span>}
+        <div className="w-16 shrink-0 flex flex-col items-center justify-center">
+          {game.lane === "LIVE" && (<span className="inline-flex items-center gap-1"><GreenSignalBars /><span className="text-[9px] font-mono font-extrabold tracking-wider text-emerald-700 dark:text-emerald-400">LIVE</span></span>)}
           {game.lane === "HALFTIME" && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">HALF-TIME</span>}
           {game.lane === "AWAITING" && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">AWAITING</span>}
           {game.lane === "SETTLED" && <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-bold">SETTLED</span>}
           {game.lane === "GRADED" && <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[11px] font-bold">GRADED</span>}
-          <div className="text-[11px] font-mono text-neutral-600 mt-1">{game.clock}</div>
+          {game.clock && String(game.clock).toUpperCase() !== "LIVE" && (<div className="text-[10.5px] font-mono text-neutral-600 dark:text-slate-400 mt-1">{game.clock}</div>)}
         </div>
-        <div className="w-20 shrink-0 text-xl font-mono font-extrabold tabular-nums">{game.score ?? "– : –"}</div>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-extrabold truncate">{game.home} vs {game.away}</div>
-          <div className="text-[11px] font-mono text-neutral-600 truncate">
-            {pretty(game.sport)}{game.league ? ` · ${game.league}` : ""} · {game.markets.length} markets
-            {game.source === "ODDS_ONLY" && live ? " · score source has no match" : ""}
-            {game.source === "SCORE_ONLY" ? " · no odds from the odds source" : ""}
+        <div className="w-10 shrink-0 -ml-2 text-[11px] font-mono font-bold tabular-nums text-center text-slate-900 dark:text-slate-100">{game.score ?? "– : –"}</div>
+        <div className="min-w-0 flex-1 flex items-center gap-2">
+          <div className="shrink-0 flex items-center justify-center">
+            <SportSymbol sport={game.sport} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[10px] font-mono text-neutral-500 dark:text-slate-400 truncate leading-tight">
+              {game.league ? (<>{game.league} <span className="font-black text-xs leading-none text-emerald-600 dark:text-emerald-400 mx-0.5">&bull;</span> </>) : ""}{game.markets.length} markets
+              {game.source === "ODDS_ONLY" && live ? " ? score source has no match" : ""}
+              {game.source === "SCORE_ONLY" ? " ? no odds from the odds source" : ""}
+            </div>
+            <div className="text-xs font-extrabold truncate leading-snug mt-0.5 text-slate-900 dark:text-slate-100">{game.home} vs {game.away}</div>
           </div>
         </div>
         {live && (
-          <>
-            <div className="w-52 shrink-0 text-xs font-mono hidden lg:block">
-              {game.mover ? (
-                <>
-                  <div className="font-bold text-neutral-900">{game.mover.label}</div>
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            {game.mover ? (
+              <>
+                <div className="w-36 shrink-0 text-[11px] font-mono hidden lg:block leading-tight">
+                  <div className="font-bold text-neutral-900 dark:text-slate-100 truncate">{game.mover.label}</div>
                   <MoveText m={game.mover} />
-                </>
-              ) : (
-                <span className="text-neutral-500">no big move</span>
-              )}
-            </div>
-            <div className="hidden xl:block"><Spark values={game.mover?.spark ?? []} down={(game.mover?.movePct ?? 0) < 0} /></div>
-            <div className="w-44 shrink-0 hidden md:block"><PatternBadge m={game.bestPattern} /></div>
-            <span className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold ${f.cls}`} title="Age of the newest odds tick">
-              ● {f.label}
+                </div>
+                <div className="hidden xl:block shrink-0"><Spark values={game.mover?.spark ?? []} down={(game.mover?.movePct ?? 0) < 0} /></div>
+              </>
+            ) : (
+              <span className="text-[10.5px] font-mono whitespace-nowrap shrink-0 text-neutral-400 dark:text-slate-500 hidden sm:inline">no big move</span>
+            )}
+            <div className="w-auto shrink-0 hidden md:block"><PatternBadge m={game.bestPattern} /></div>
+            <span className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold whitespace-nowrap shrink-0 leading-none ${f.cls}`} title="Age of the newest odds tick">
+              {f.label}
             </span>
-          </>
+          </div>
         )}
         {game.lane === "AWAITING" && (
           <span className="text-[11px] font-mono text-amber-900">last odds {ageText(game.lastOddsAgeSec)} ago · waiting for the final result</span>
@@ -377,11 +475,11 @@ export function LiveFeedBoard({
   const maxN = Math.max(1, ...funnel.map((f) => f.n));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] xl:grid-cols-[300px_1fr_330px] gap-4 items-start font-sans">
+    <div className="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_320px] gap-4 items-start font-sans">
       {/* left: filters + sources */}
       <div className="space-y-3">
         <div className="rounded-2xl bg-white border border-[#cbd5e1] p-4 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="min-w-0 flex items-center justify-between">
             <span className="inline-flex items-center gap-2">
               <b className="text-sm font-extrabold tracking-wide">LIVE FEED</b>
               <span
@@ -437,17 +535,17 @@ export function LiveFeedBoard({
           <div className="text-[11px] text-neutral-600">Over/Under (totals) markets only, all sports. Sports with no games in this lane are hidden.</div>
           <label className="block">
             <span className="sr-only">Search team or league</span>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search team or league" className="w-full min-h-[44px] rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm" />
+            <input id="livefeed-query" name="query" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search team or league" className="w-full min-h-[44px] rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm" />
           </label>
         </div>
 
         <div className="rounded-2xl bg-white border border-[#cbd5e1] p-4 space-y-2.5">
           <div className="text-[11px] font-extrabold tracking-wide text-neutral-600">DATA SOURCES</div>
-          <div className="flex items-center justify-between text-sm">
+          <div className="min-w-0 flex items-center justify-between text-sm">
             <span>Odds feed</span>
             <span className={`px-2 py-0.5 rounded-md border text-[11px] font-mono font-bold ${fresh.cls}`}>● {fresh.label}</span>
           </div>
-          <div className="flex items-center justify-between text-sm">
+          <div className="min-w-0 flex items-center justify-between text-sm">
             <span>Score feed</span>
             <span className={`px-2 py-0.5 rounded-md border text-[11px] font-mono font-bold ${scoresLoaded > 0 ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-amber-50 text-amber-900 border-amber-300"}`}>
               ● {scoresLoaded} games
@@ -471,24 +569,24 @@ export function LiveFeedBoard({
       </div>
 
       {/* centre: lanes */}
-      <div className="rounded-2xl bg-white border border-[#cbd5e1] overflow-hidden">
-        <div className="flex flex-wrap gap-2 p-3">
+      <div className="min-w-0 rounded-2xl bg-white border border-[#cbd5e1] overflow-hidden">
+        <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 bg-white dark:bg-slate-950 whitespace-nowrap">
           {LANES.map((l) => (
             <button
               key={l.key}
               type="button"
               aria-pressed={lane === l.key}
               onClick={() => { setLane(l.key); setSport("ALL"); setOpenId(null); }}
-              className={`h-7 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${getLaneButtonClass(l.key, lane === l.key, model.counts[l.key])}`}
+              className={`h-6 px-2.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer ${getLaneTabSurface(l.key, lane === l.key)}`}
             >
               {l.key === "LIVE" && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
               {l.label} <span className="font-mono">{model.counts[l.key]}</span>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 border-b border-[#e5e9ef]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 whitespace-nowrap bg-slate-50/70 dark:bg-slate-900/60 border-y border-[#e5e9ef] dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-600 mr-1">WINDOW:</span>
+            <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-mono font-extrabold uppercase tracking-wider mr-0.5 ${getLaneLabelBadge(lane)}`}>WINDOW:</span>
             {([
               { id: "ALL", label: "All" },
               { id: "30M", label: "30mins" },
@@ -502,20 +600,20 @@ export function LiveFeedBoard({
                 key={w.id}
                 type="button"
                 onClick={() => setWindowFilter(w.id)}
-                className={`h-6 px-2.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${windowFilter === w.id ? "bg-indigo-700 text-white" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
+                className={`h-6 px-2.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${windowFilter === w.id ? "bg-indigo-700 text-white" : "bg-slate-200/80 text-slate-700 border border-slate-300/80 hover:bg-slate-300/70 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700"}`}
               >
                 {w.label}
               </button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-600 mr-1">AUTO:</span>
+            <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-mono font-extrabold uppercase tracking-wider mr-0.5 ${getLaneLabelBadge(lane)}`}>AUTO:</span>
             {[0, 15, 30, 60].map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setRefreshSec(s)}
-                className={`h-6 px-2 rounded-md text-[11px] font-mono font-semibold transition cursor-pointer ${refreshSec === s ? "bg-emerald-700 text-white" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
+                className={`h-6 px-2 rounded-md text-[11px] font-mono font-semibold transition cursor-pointer ${s === 0 ? (refreshSec === 0 ? "bg-rose-600 text-white border border-rose-700 dark:bg-rose-500 dark:text-slate-950 dark:border-rose-400" : "bg-rose-100/90 text-rose-700 border border-rose-200 hover:bg-rose-200/80 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/80 dark:hover:bg-rose-900/80") : (refreshSec === s ? "bg-emerald-700 text-white border border-emerald-800 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400" : "bg-slate-200/80 text-slate-700 border border-slate-300/80 hover:bg-slate-300/70 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700")}`}
               >
                 {s === 0 ? "OFF" : `${s}s`}
               </button>

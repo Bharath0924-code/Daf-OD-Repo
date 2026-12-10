@@ -96,11 +96,11 @@ export default function TerminalNav() {
         <div className="order-first xl:order-none w-full xl:w-auto flex justify-center xl:justify-self-center">
           <Link
             href="/"
-            className="dq-brand-badge group inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl border border-amber-400/50 bg-zinc-900/95 shadow-[0_0_16px_rgba(245,158,11,0.14)] hover:border-amber-300 transition whitespace-nowrap"
+            className="dq-brand-badge group inline-flex items-center gap-2.5 px-2.5 py-1 rounded-lg border border-amber-400/50 bg-zinc-900/95 shadow-[0_0_16px_rgba(245,158,11,0.14)] hover:border-amber-300 transition whitespace-nowrap"
           >
             <svg
               viewBox="0 0 64 64"
-              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 block self-center drop-shadow-[0_2px_6px_rgba(245,158,11,0.28)]"
+              className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 block self-center drop-shadow-[0_2px_6px_rgba(245,158,11,0.28)]"
               fill="none"
             >
               <defs>
@@ -160,10 +160,10 @@ export default function TerminalNav() {
             </svg>
 
             <div className="inline-flex flex-col items-center justify-center">
-              <span className="dq-gold-title font-sans font-black tracking-[0.07em] text-base sm:text-lg leading-none uppercase">
+              <span className="dq-gold-title font-sans font-black tracking-[0.07em] text-sm sm:text-base leading-none uppercase">
                 DREAM QUANTUM
               </span>
-              <span className="dq-silver-sub mt-1 font-sans font-extrabold tracking-[0.24em] text-[11px] sm:text-xs leading-none uppercase">
+              <span className="dq-silver-sub mt-1 font-sans font-extrabold tracking-[0.24em] text-[9.5px] sm:text-[10.5px] leading-none uppercase">
                 TERMINAL
               </span>
             </div>

@@ -600,7 +600,7 @@ let liveRows: LiveMatch[] = [];
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder='Filter live teams or leagues... (press "/")'
                 className="w-full bg-zinc-950 border border-zinc-700 focus:border-emerald-500 rounded px-3 py-1.5 text-zinc-100 outline-none"
-              />
+               id="src-app-in-play-page-searchquery-1" name="searchQuery" />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}

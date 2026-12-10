@@ -250,7 +250,7 @@ export function ClvRoiLedger({
             checked={onlyWithClv}
             onChange={(e) => setOnlyWithClv(e.target.checked)}
             className="rounded border-[#cbd5e1]"
-          />
+           id="src-components-clvroiledger-onlywithclv-1" name="onlyWithClv" />
           <span>Only lines with verified closing price</span>
         </label>
       </div>

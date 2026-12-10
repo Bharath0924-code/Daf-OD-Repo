@@ -28,6 +28,8 @@ import {
 import { DayBoard, PulseTicker } from "@/components/DayBoard";
 import { ClvRoiLedger } from "@/components/ClvRoiLedger";
 import {
+
+
   buildBoardHealth,
   buildLivePicks,
   buildPulseEvents,
@@ -35,6 +37,9 @@ import {
   buildUpcomingPicks,
   TOTALS_MARKET_IDS,
 } from "@/lib/dayBoardEngine";
+
+const SPORT_ACTIVE_CLASSES: Record<string, string> = { ALL: "bg-slate-900 text-white border-slate-950 dark:bg-slate-200 dark:text-slate-950 dark:border-slate-300 shadow-2xs", CRICKET: "bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400 shadow-2xs", FOOTBALL: "bg-teal-600 text-white border-teal-700 dark:bg-teal-400 dark:text-slate-950 dark:border-teal-300 shadow-2xs", TENNIS: "bg-lime-700 text-white border-lime-800 dark:bg-lime-400 dark:text-slate-950 dark:border-lime-300 shadow-2xs", BASKETBALL: "bg-amber-600 text-white border-amber-700 dark:bg-amber-400 dark:text-slate-950 dark:border-amber-300 shadow-2xs", VOLLEYBALL: "bg-violet-600 text-white border-violet-700 dark:bg-violet-400 dark:text-slate-950 dark:border-violet-300 shadow-2xs", BADMINTON: "bg-cyan-700 text-white border-cyan-800 dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-300 shadow-2xs", TABLE_TENNIS: "bg-rose-600 text-white border-rose-700 dark:bg-rose-400 dark:text-slate-950 dark:border-rose-300 shadow-2xs", ICE_HOCKEY: "bg-sky-700 text-white border-sky-800 dark:bg-sky-400 dark:text-slate-950 dark:border-sky-300 shadow-2xs" };
+
 
 type LivePredictionRow = {
   match_id: string;
@@ -328,7 +333,7 @@ function CollapsibleCalendarPicker({
 
 
   return (
-    <div className="rounded-xl bg-white border border-slate-300 p-3 space-y-2.5 text-slate-900">
+    <div className="rounded-xl bg-white border border-slate-300 p-3 space-y-2.5 text-slate-900 min-h-screen flex-1 flex flex-col w-full max-w-none w-full">
       <div className="flex items-center justify-between gap-1.5">
         <button
           type="button"
@@ -728,7 +733,7 @@ export default function SportsbookTerminalPage() {
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem("ovrline_ui_font_scale", uiFontScale);
-        const px = uiFontScale === "TINY" ? "13px" : uiFontScale === "BIG" ? "15px" : "14px";
+        const px = uiFontScale === "TINY" ? "13.6px" : uiFontScale === "BIG" ? "16px" : "15.2px";
         (document.documentElement.style as unknown as { zoom?: string }).zoom = "";
         document.documentElement.style.fontSize = px;
       } catch {}
@@ -1154,6 +1159,7 @@ export default function SportsbookTerminalPage() {
   const [expandedLiveGroups, setExpandedLiveGroups] = useState<Record<string, boolean>>({});
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
 type SportFilter = "ALL" | "CRICKET" | "FOOTBALL" | "TENNIS" | "BASKETBALL" | "VOLLEYBALL" | "BADMINTON" | "TABLE_TENNIS" | "ICE_HOCKEY";
+
 
 const SPORT_OPTIONS: { id: SportFilter; label: string }[] = [
   { id: "ALL", label: "All Sports" },
@@ -2249,9 +2255,12 @@ const latestTickMs = useMemo(() => {
   const settledTallies = useMemo(() => buildSettledTallies(gradedOutcomes), [gradedOutcomes]);
 
   const headerWinLoss = useMemo(() => {
+    const liveMatchIds = new Set(ticks.map((t) => String(t.match_id || "")).filter(Boolean));
     let won = 0;
     let lost = 0;
     for (const g of gradedOutcomes) {
+      const gid = String((g as { match_id?: string }).match_id ?? "");
+      if (liveMatchIds.size > 0 && gid && !liveMatchIds.has(gid)) continue;
       const status = String(g.grade_status ?? "").toUpperCase();
       if (status === "PENDING" || status === "VOID" || status === "PUSH") continue;
       if (g.is_winner === true || status === "WIN" || status === "WON") {
@@ -2263,7 +2272,7 @@ const latestTickMs = useMemo(() => {
     const total = won + lost;
     const accPct = total > 0 ? ((won / total) * 100).toFixed(1) : "0.0";
     return { won, lost, accPct };
-  }, [gradedOutcomes]);
+  }, [gradedOutcomes, ticks]);
 
   const liveLearningStats = useMemo(() => {
     const decidedOutcomes = gradedOutcomes.filter(
@@ -2503,81 +2512,26 @@ const latestTickMs = useMemo(() => {
   }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide, selectedSport]);
 
   const sharedSportMarketsStrip = (
-<div className="flex items-center justify-between gap-2.5 flex-wrap py-0.5 px-0 bg-transparent font-sans">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-950 mr-1">
-              SPORT:
-            </span>
-            {SPORT_OPTIONS.map((sp) => {
-              const isSelected = selectedSport === sp.id;
-              const count = (sportMatchCounts as Record<string, number>)[sp.id] ?? 0;
-              return (
-                <button
-                  key={sp.id}
-                  type="button"
-                  onClick={() => { setSelectedSport(sp.id); if (sp.id === "ALL") { setSelectedMarket("ALL"); } else { const mkList = (getAvailableMarketsForSport?.(sp.id) || SPORT_MARKETS[sp.id] || SPORT_MARKETS.ALL || []).filter((x: any) => x.id !== "ALL"); setSelectedMarket(mkList[0]?.id || "TOTAL_GOALS"); } }}
-                  className={`h-7 px-3 rounded-lg text-[12px] font-semibold tracking-tight whitespace-nowrap transition cursor-pointer border inline-flex items-center gap-1.5 ${
-                    isSelected
-                      ? "bg-neutral-900 border-neutral-900 text-white font-bold shadow-2xs"
-                      : count > 0
-                        ? "bg-white border-[#cbd5e1] text-neutral-900 hover:bg-[#eef2f6]"
-                        : "bg-white border-[#cbd5e1] text-neutral-600 hover:text-neutral-950 hover:bg-[#eef2f6]"
-                  }`}
-                >
-                  <SportBadgeIcon sport={sp.id} 
-  />
-                  <span>{sp.label}</span>
-                  <span
-                    className={`text-[11px] font-semibold tabular-nums ${
-                      isSelected
-                        ? "text-emerald-300"
-                        : count > 0
-                          ? "text-neutral-600"
-                          : "text-neutral-400"
-                    }`}
-                  >
-                    ({count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedSport !== "ALL" && (
-<div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-950 mr-1">
-              MARKETS:
-            </span>
-            {(getAvailableMarketsForSport(selectedSport) || SPORT_MARKETS.ALL).map((mk) => {
-              const isMarketActive = selectedMarket === mk.id;
-              return (
-                <button
-                  key={mk.id}
-                  type="button"
-                  onClick={() => setSelectedMarket(mk.id)}
-                  className={`h-7 px-2.5 rounded-lg text-[12px] font-semibold tracking-tight whitespace-nowrap transition cursor-pointer border ${
-                    isMarketActive
-                      ? "bg-emerald-700 border-emerald-700 text-white font-bold shadow-2xs"
-                      : "bg-white border-[#cbd5e1] text-neutral-900 hover:bg-[#eef2f6]"
-                  }`}
-                >
-                  {mk.label}
-                </button>
-              );
-            })}
-            {(inPlaySport !== "ALL" || selectedMarket !== "ALL") && (
-              <button
-                type="button"
-                onClick={() => { setSelectedSport("ALL"); const mkList = (getAvailableMarketsForSport?.("ALL") || SPORT_MARKETS["ALL"] || SPORT_MARKETS.ALL || []).filter((x: any) => x.id !== "ALL"); setSelectedMarket(mkList[0]?.id || "OVER_UNDER"); }}
-                className="h-7 px-2.5 rounded-lg text-[11px] font-bold uppercase tracking-wide bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 transition cursor-pointer ml-0.5"
-              >
-                Reset
-              </button>
-            )}
-
-          </div>
-        )}
-      </div>
+    <div className="flex items-center justify-between gap-2.5 flex-wrap py-0.5 px-0 bg-transparent font-sans">
+      {renderSharedSportStrip({
+        options: SPORT_OPTIONS,
+        activeSport: selectedSport,
+        activeMarket: selectedMarket,
+        marketOptions: getAvailableMarketsForSport(selectedSport),
+        onSelectMarket: (mk) => setSelectedMarket(mk as any),
+        onSelectSport: (sp) => {
+          setSelectedSport(sp as any);
+          setInPlaySport(sp as any);
+          if (sp === "ALL") {
+            setSelectedMarket("ALL");
+          } else {
+            const mkList = (getAvailableMarketsForSport?.(sp as SportFilter) || SPORT_MARKETS[sp] || SPORT_MARKETS.ALL || []).filter((x: any) => x.id !== "ALL");
+            setSelectedMarket(mkList[0]?.id || "TOTAL_GOALS");
+          }
+        },
+        renderBadge: (spId) => <SportBadgeIcon sport={spId as SportFilter} />,
+      })}
+    </div>
   );
 
   if (!authReady) {
@@ -2821,12 +2775,12 @@ const latestTickMs = useMemo(() => {
                     <img
                       src="/dq-icon.png"
                       alt="Dream Quantum Logo"
-                      className="h-9 sm:h-10 w-auto max-w-[160px] object-contain self-center shrink-0"
+                      className="h-9 sm:h-10 w-auto max-w-[155px] object-contain self-center shrink-0"
                     />
                     <img
                       src="/dq-wordmark.png"
                       alt="DREAM QUANTUM TERMINAL"
-                      className="h-14 sm:h-16 w-auto object-contain self-center overflow-visible shrink-0"
+                      className="h-[60px] sm:h-[68px] w-auto object-contain self-center overflow-visible shrink-0"
                     />
                   </div>
               </div>
@@ -2840,7 +2794,7 @@ const latestTickMs = useMemo(() => {
           </div>
 
           <div className="justify-self-center flex items-center justify-center">
-            <div className="h-11 w-28 sm:h-12 sm:w-32 lg:h-14 lg:w-36 rounded-xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+            <div className="h-14 w-36 sm:h-16 sm:w-44 lg:h-[68px] lg:w-48 rounded-xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
               <div className="relative h-full w-full overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
@@ -2866,7 +2820,7 @@ const latestTickMs = useMemo(() => {
                 <div id="ovrline-aaa-controls" className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#cbd5e1] p-0.5 shadow-2xs">
                   <button
                     type="button"
-                    title="Tiny A (Compact 85% view)"
+                    title="Tiny A (85% compact view)"
                     onClick={() => setUiFontScale("TINY")}
                     className={`px-2 py-0.5 rounded-md font-sans font-bold leading-none text-[11px] cursor-pointer transition ${
                       uiFontScale === "TINY" ? "bg-emerald-600 text-white" : "text-slate-700 hover:bg-slate-100"
@@ -2876,7 +2830,7 @@ const latestTickMs = useMemo(() => {
                   </button>
                   <button
                     type="button"
-                    title="Middle A (92% view)"
+                    title="Small A (Default 100% in-app = 95% Chrome zoom)"
                     onClick={() => setUiFontScale("SMALL_90")}
                     className={`px-2 py-0.5 rounded-md font-sans font-extrabold leading-none text-[13px] cursor-pointer transition ${
                       uiFontScale === "SMALL_90" ? "bg-emerald-600 text-white" : "text-slate-800 hover:bg-slate-100"
@@ -2886,7 +2840,7 @@ const latestTickMs = useMemo(() => {
                   </button>
                   <button
                     type="button"
-                    title="Big A (Larger 102% view)"
+                    title="Big A (100% standard view)"
                     onClick={() => setUiFontScale("BIG")}
                     className={`px-2 py-0.5 rounded-md font-sans font-extrabold leading-none text-[16px] cursor-pointer transition ${
                       uiFontScale === "BIG" ? "bg-emerald-600 text-white" : "text-slate-800 hover:bg-slate-100"
@@ -2895,7 +2849,7 @@ const latestTickMs = useMemo(() => {
                     A
                   </button>
                   <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono font-extrabold text-slate-700 whitespace-nowrap">
-                    {uiFontScale === "TINY" ? "90%" : uiFontScale === "BIG" ? "108%" : "100%"}
+                    {uiFontScale === "TINY" ? "85%" : uiFontScale === "BIG" ? "105%" : "100%"}
                   </span>
                 </div>
               </div>
@@ -3505,7 +3459,7 @@ const latestTickMs = useMemo(() => {
           <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-1 text-xs leading-none w-full sm:w-[390px] max-w-[390px] justify-self-start">
             <button
               onClick={() => setActiveTab("MARKETS")}
-              className={`h-7 px-3 flex-1 rounded-lg text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
+              className={`h-7 px-3 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
                 activeTab === "MARKETS" ? "bg-neutral-900 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
@@ -3514,7 +3468,7 @@ const latestTickMs = useMemo(() => {
             </button>
             <button
               onClick={() => { setActiveTab("LIVE_FEED"); setSelectedPredictionFilter("ALL"); }}
-              className={`h-7 px-3 flex-1 rounded-lg text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
+              className={`h-7 px-3 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
                 activeTab === "LIVE_FEED" ? "bg-rose-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
@@ -3523,7 +3477,7 @@ const latestTickMs = useMemo(() => {
             </button>
             <button
               onClick={() => setActiveTab("IN_PLAY")}
-              className={`h-7 px-3 flex-1 rounded-lg text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
+              className={`h-7 px-3 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
                 activeTab === "IN_PLAY" ? "bg-emerald-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
@@ -4232,10 +4186,8 @@ function renderSharedSportStrip(opts: {
               onClick={() => onSelectSport(sp.id)}
               className={`h-7 px-3 rounded-lg text-[12px] font-semibold tracking-tight whitespace-nowrap transition cursor-pointer border inline-flex items-center gap-1.5 ${
                 isSelected
-                  ? "bg-neutral-900 border-neutral-900 text-white font-bold shadow-2xs"
-                  : count > 0
-                    ? "bg-white border-[#cbd5e1] text-neutral-900 hover:bg-[#eef2f6]"
-                    : "bg-white border-[#cbd5e1] text-neutral-600 hover:text-neutral-950 hover:bg-[#eef2f6]"
+                  ? (SPORT_ACTIVE_CLASSES[String(sp.id || "ALL").toUpperCase()] ?? "bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-400 dark:text-slate-950 dark:border-indigo-300 shadow-2xs")
+                  : "bg-indigo-100/80 text-slate-900 border-indigo-200 hover:bg-indigo-200/70 dark:bg-slate-800/90 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-700"
               }`}
             >
               {renderBadge ? (
@@ -4278,10 +4230,10 @@ function renderSharedSportStrip(opts: {
                 key={mk.id}
                 type="button"
                 onClick={() => onSelectMarket(mk.id)}
-                className={`h-7 px-2.5 rounded-lg text-[12px] font-semibold tracking-tight whitespace-nowrap transition cursor-pointer border ${
+                className={`h-6 px-2 rounded-md text-[10.5px] font-semibold tracking-tight whitespace-nowrap transition cursor-pointer border ${
                   isMarketActive
-                    ? "bg-emerald-700 border-emerald-700 text-white font-bold shadow-2xs"
-                    : "bg-white border-[#cbd5e1] text-neutral-900 hover:bg-[#eef2f6]"
+                    ? "bg-violet-600 border-violet-700 text-white font-bold shadow-2xs dark:bg-violet-400 dark:text-slate-950 dark:border-violet-300"
+                    : "bg-slate-100/90 border-slate-300 text-slate-800 hover:bg-slate-200/80 dark:bg-slate-800/90 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700"
                 }`}
               >
                 {mk.label}

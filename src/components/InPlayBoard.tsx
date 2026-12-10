@@ -654,11 +654,15 @@ export function InPlayBoard({
     return all.filter((p) => String(p.sport || "").toUpperCase() === sport);
   }, [all, sport]);
 
+  const liveOnlyItems = useMemo(() => {
+    return all.filter((p) => p.signal !== "STALE" || Boolean(p.clock && p.clock.toUpperCase() !== "FT"));
+  }, [all]);
+
   const sportCounts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const req of REQUIRED_SPORTS) c[req.id] = 0;
     const gamesBySport = new Map<string, Set<string>>();
-    for (const p of all) {
+    for (const p of liveOnlyItems) {
       const sp = String(p.sport || "").toUpperCase();
       if (!REQUIRED_SPORT_SET.has(sp)) continue;
       const set = gamesBySport.get(sp) ?? new Set<string>();
