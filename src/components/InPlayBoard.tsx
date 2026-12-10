@@ -204,19 +204,24 @@ function getEdgeTier(p: InPlayPrediction): "STRONG" | "NORMAL" | "NONE" {
 function buildDafabetInPlayUrl(sport: string, gameId: string, leagueTitle?: string): string {
   const sp = String(sport || "").toUpperCase();
   const baseSportPath: Record<string, string> = {
-    FOOTBALL: "https://www.dafabet.com/en/sports/in-play/football",
-    CRICKET: "https://www.dafabet.com/en/sports/in-play/cricket",
-    TENNIS: "https://www.dafabet.com/en/sports/in-play/tennis",
-    BASKETBALL: "https://www.dafabet.com/en/sports/in-play/basketball",
-    VOLLEYBALL: "https://www.dafabet.com/en/sports/in-play/volleyball",
-    BADMINTON: "https://www.dafabet.com/en/sports/in-play/badminton",
-    TABLE_TENNIS: "https://www.dafabet.com/en/sports/in-play/table-tennis",
-    ICE_HOCKEY: "https://www.dafabet.com/en/sports/in-play/ice-hockey",
-    ESPORTS: "https://www.dafabet.com/en/sports/in-play/esports",
+    FOOTBALL: "https://sports.indiaplayzone.com/in/live/sport/240-FOOT",
+    CRICKET: "https://sports.indiaplayzone.com/in/live/sport/215-CRIC",
+    TENNIS: "https://sports.indiaplayzone.com/in/live/sport/239-TENN",
+    BASKETBALL: "https://sports.indiaplayzone.com/in/live/sport/227-BASK",
+    VOLLEYBALL: "https://sports.indiaplayzone.com/in/live/sport/1200-VOLL",
+    BADMINTON: "https://sports.indiaplayzone.com/in/live/sport/5000-BADM",
+    TABLE_TENNIS: "https://sports.indiaplayzone.com/in/live/sport/245-TABL",
+    ICE_HOCKEY: "https://sports.indiaplayzone.com/in/live/sport/210-ICEH",
+    ESPORTS: "https://sports.indiaplayzone.com/in/live",
   };
-  const root = baseSportPath[sp] || "https://www.dafabet.com/en/sports/in-play";
-  const cleanId = encodeURIComponent(String(gameId || leagueTitle || "").trim());
-  return cleanId ? `${root}?match=${cleanId}` : root;
+  const root = baseSportPath[sp] || "https://sports.indiaplayzone.com/in/live";
+  const rawId = String(gameId || "").trim();
+  const numericEventId = rawId.match(/(\d{6,})/)?.[1];
+  if (numericEventId) {
+    return `https://sports.indiaplayzone.com/in/live/event/${numericEventId}`;
+  }
+  const cleanSlug = encodeURIComponent(String(leagueTitle || rawId).trim());
+  return cleanSlug ? `${root}?q=${cleanSlug}` : root;
 }
 
 function ExpandableGameRow({

@@ -517,27 +517,76 @@ def flush_to_supabase(supabase_client: Any, normalized: dict[str, list[dict[str,
             .execute()
         )
     if normalized.get("match_markets"):
+        from datetime import datetime, timezone
+        now_iso = datetime.now(timezone.utc).isoformat()
+        match_meta = {}
+        for m in (normalized.get("matches") or []):
+            if isinstance(m, dict):
+                mid_key = m.get("canonical_match_id") or m.get("id")
+                if mid_key:
+                    match_meta[str(mid_key)] = m
+
         tick_rows = []
         for mk in normalized["match_markets"]:
             if not isinstance(mk, dict):
                 continue
-            cid = mk.get("canonical_match_id")
+            cid = str(mk.get("canonical_match_id") or "")
             if not cid:
                 continue
+            meta = match_meta.get(cid) or {}
+            if str(meta.get("status") or "").upper() != "LIVE":
+                continue
+
+            fk_match_id = str(meta.get("id") or cid)
+            sport_name = str(meta.get("sport") or mk.get("sport_code") or "UNKNOWN").upper()
+            mkt_key = str(mk.get("market_type") or "1X2")
+            line_val = mk.get("line")
+            is_susp = str(mk.get("status") or "OPEN").upper() != "OPEN"
+
+            outcomes_payload = []
+            for lbl, odd, open_o, fp in [
+                (mk.get("side_a_label") or "HOME", mk.get("side_a_odds"), mk.get("opening_odds_a"), mk.get("fair_prob_a")),
+                (mk.get("side_b_label") or "AWAY", mk.get("side_b_odds"), mk.get("opening_odds_b"), mk.get("fair_prob_b")),
+                (mk.get("draw_label") or "DRAW", mk.get("draw_odds"), mk.get("opening_odds_draw"), mk.get("fair_prob_draw")),
+            ]:
+                if odd is None:
+                    continue
+                try:
+                    live_o = float(odd)
+                    if live_o <= 1.01:
+                        continue
+                except (TypeError, ValueError):
+                    continue
+                outcomes_payload.append({
+                    "name": str(lbl),
+                    "odds": live_o,
+                    "opening_odds": float(open_o) if open_o is not None else live_o,
+                    "fair_prob": float(fp) if fp is not None else None,
+                })
+
+            if not outcomes_payload:
+                continue
+
+            h_score = meta.get("home_score")
+            a_score = meta.get("away_score")
             tick_rows.append({
-                "canonical_match_id": cid,
-                "market_type": mk.get("market_type") or "1X2",
-                "line": mk.get("line"),
-                "side_a_odds": mk.get("side_a_odds"),
-                "side_b_odds": mk.get("side_b_odds"),
-                "draw_odds": mk.get("draw_odds"),
-                "fetched_at": mk.get("updated_at") or mk.get("fetched_at"),
+                "match_id": fk_match_id,
+                "sport": sport_name,
+                "market_key": mkt_key,
+                "line": line_val,
+                "outcomes": outcomes_payload,
+                "is_suspended": is_susp,
+                "match_clock": meta.get("match_clock") or meta.get("clock") or "LIVE",
+                "home_score": int(h_score) if isinstance(h_score, (int, float)) else None,
+                "away_score": int(a_score) if isinstance(a_score, (int, float)) else None,
+                "captured_at": now_iso,
             })
+
         if tick_rows:
             try:
                 _exec_with_retry(
                     lambda: supabase_client.table("live_odds_ticks")
-                    .insert(tick_rows[:500])
+                    .insert(tick_rows[:600])
                     .execute()
                 )
             except Exception as exc:

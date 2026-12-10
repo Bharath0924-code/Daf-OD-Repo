@@ -1,3 +1,23 @@
+
+def _load_local_env():
+    from pathlib import Path
+    import os
+    for fname in (".env", ".env.local"):
+        p = Path(fname)
+        if not p.exists():
+            continue
+        for raw in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k and k not in os.environ:
+                os.environ[k] = v
+_load_local_env()
+
+import time
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -17,7 +37,7 @@ SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
 DAFABET_PROXY = os.getenv("DAFABET_PROXY")
 
-INCLUDE_FOOT_AND_CRIC = os.getenv("INCLUDE_FOOT_AND_CRIC", "0").strip() != "0"
+INCLUDE_FOOT_AND_CRIC = os.getenv("INCLUDE_FOOT_AND_CRIC", "1").strip() != "0"
 
 ACTIVE_SPORT_CODES = {"TENN", "BASK", "VOLL", "BADM", "TABL", "ICEH"}
 DEFAULT_URLS = [
