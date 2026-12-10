@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 function getServerSupabase(): SupabaseClient<any> | null {
@@ -47,7 +48,7 @@ export async function GET() {
       ok: true,
       matches: liveRows ?? [],
       ticks,
-    });
+    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Unknown error" },

@@ -200,6 +200,25 @@ function getEdgeTier(p: InPlayPrediction): "STRONG" | "NORMAL" | "NONE" {
   return "NONE";
 }
 
+
+function buildDafabetInPlayUrl(sport: string, gameId: string, leagueTitle?: string): string {
+  const sp = String(sport || "").toUpperCase();
+  const baseSportPath: Record<string, string> = {
+    FOOTBALL: "https://www.dafabet.com/en/sports/in-play/football",
+    CRICKET: "https://www.dafabet.com/en/sports/in-play/cricket",
+    TENNIS: "https://www.dafabet.com/en/sports/in-play/tennis",
+    BASKETBALL: "https://www.dafabet.com/en/sports/in-play/basketball",
+    VOLLEYBALL: "https://www.dafabet.com/en/sports/in-play/volleyball",
+    BADMINTON: "https://www.dafabet.com/en/sports/in-play/badminton",
+    TABLE_TENNIS: "https://www.dafabet.com/en/sports/in-play/table-tennis",
+    ICE_HOCKEY: "https://www.dafabet.com/en/sports/in-play/ice-hockey",
+    ESPORTS: "https://www.dafabet.com/en/sports/in-play/esports",
+  };
+  const root = baseSportPath[sp] || "https://www.dafabet.com/en/sports/in-play";
+  const cleanId = encodeURIComponent(String(gameId || leagueTitle || "").trim());
+  return cleanId ? `${root}?match=${cleanId}` : root;
+}
+
 function ExpandableGameRow({
   game,
   expanded,
@@ -260,6 +279,15 @@ function ExpandableGameRow({
                 {game.score}
               </span>
             )}
+            <a
+              href={buildDafabetInPlayUrl(game.sport, game.gameId, game.leagueTitle)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="px-1.5 py-0.5 rounded bg-emerald-600/15 hover:bg-emerald-600/25 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border border-emerald-600/30 dark:border-emerald-400/40 font-sans font-bold text-emerald-800 dark:text-emerald-300 transition whitespace-nowrap"
+            >
+              Dafabet Live ?
+            </a>
           </div>
         </div>
 

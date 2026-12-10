@@ -244,13 +244,22 @@ def mark_stale_live_finished(supabase_client, active_match_ids: set[str], fetche
     }).in_("canonical_match_id", stale_ids).execute()
     return len(stale_ids)
 
-    print(
-        f"[{fetched_at}] [stale_finished={stale_finished}] Multi-sport events: {len(events_by_id)} | "
-        f"Markets upserted: {len(normalized['match_markets'])} | "
-        f"Snapshots written: {len(normalized['odds_snapshots'])} | "
-        f"Rejected: {len(normalized['rejected_feed_rows'])}"
-    )
-
 
 if __name__ == "__main__":
-    collect_multi_sport()
+    import argparse
+    parser = argparse.ArgumentParser(description="Continuous Dafabet multi-sport live feed runner")
+    parser.add_argument("--once", action="store_true", help="Run a single collection pass and exit")
+    parser.add_argument("--interval", type=float, default=5.0, help="Seconds between live cycles")
+    args = parser.parse_args()
+
+    while True:
+        started = time.monotonic()
+        try:
+            collect_multi_sport()
+        except Exception as loop_exc:
+            print(f"[multi_sport_runner] loop error: {loop_exc}", flush=True)
+        if args.once:
+            break
+        elapsed = time.monotonic() - started
+        sleep_for = max(1.0, args.interval - elapsed)
+        time.sleep(sleep_for)

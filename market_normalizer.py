@@ -516,3 +516,29 @@ def flush_to_supabase(supabase_client: Any, normalized: dict[str, list[dict[str,
             .upsert(normalized["feed_health"], on_conflict="sport_code")
             .execute()
         )
+    if normalized.get("match_markets"):
+        tick_rows = []
+        for mk in normalized["match_markets"]:
+            if not isinstance(mk, dict):
+                continue
+            cid = mk.get("canonical_match_id")
+            if not cid:
+                continue
+            tick_rows.append({
+                "canonical_match_id": cid,
+                "market_type": mk.get("market_type") or "1X2",
+                "line": mk.get("line"),
+                "side_a_odds": mk.get("side_a_odds"),
+                "side_b_odds": mk.get("side_b_odds"),
+                "draw_odds": mk.get("draw_odds"),
+                "fetched_at": mk.get("updated_at") or mk.get("fetched_at"),
+            })
+        if tick_rows:
+            try:
+                _exec_with_retry(
+                    lambda: supabase_client.table("live_odds_ticks")
+                    .insert(tick_rows[:500])
+                    .execute()
+                )
+            except Exception as exc:
+                print(f"[flush_to_supabase] live_odds_ticks insert skipped: {exc}")
