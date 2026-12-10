@@ -238,6 +238,9 @@ function ExpandableGameRow({
   onPin: () => void;
 }) {
   const [openReasonsId, setOpenReasonsId] = useState<string | null>(null);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const toggleSection = (key: string) =>
+    setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   const top = game.bestPrediction;
   const topAge = ageLabel(top.ageSec);
 
@@ -270,8 +273,7 @@ function ExpandableGameRow({
       >
         {/* Row 1: League Name + Optional Live Clock & Score */}
         <div className="flex items-center justify-between gap-2 pl-10 min-w-0 text-[11px]">
-          <span className="truncate font-bold text-amber-700 dark:text-amber-300">
-            {game.leagueTitle || "Live Match"}
+          <span className="truncate font-bold text-amber-700 dark:text-amber-300"><span className="font-bold mr-1.5" aria-hidden="true">{SPORT_ICONS[String(game.sport || "FOOTBALL").toUpperCase()] ?? "??"}</span><span className="font-semibold">{game.leagueTitle || "Live Match"}</span>
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             {game.clock && game.clock.toUpperCase() !== "LIVE" && (
@@ -380,10 +382,14 @@ function ExpandableGameRow({
 
       {/* Expandable Markets Drawer inside this Game */}
       {expanded && (
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/95 p-2.5 space-y-2">
+        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/95 p-2.5 flex-1 flex flex-col justify-between gap-2">
           {(() => {
             const mwMarkets = game.markets.filter((m) => !/btts|both teams/i.test(formatMarketOptionTitle(m)));
             const bttsMarkets = game.markets.filter((m) => /btts|both teams/i.test(formatMarketOptionTitle(m)));
+            const mwKey = `${game.gameId}:mw`;
+            const bttsKey = `${game.gameId}:btts`;
+            const isMwOpen = !(collapsedSections[mwKey] ?? false);
+            const isBttsOpen = Boolean(collapsedSections[bttsKey]);
 
             const groupByRunner = (list: typeof game.markets) => {
               const map = new Map<string, typeof game.markets>();
@@ -412,98 +418,138 @@ function ExpandableGameRow({
               return Array.from(map.entries());
             };
 
-            const mwGroups = groupByRunner(mwMarkets);
+            const renderSelectionRows = (list: typeof game.markets, prefix: string) => {
+              const groups = groupByRunner(list);
+              if (groups.length === 0) {
+                return (
+                  <div className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    No live selections available for this market yet.
+                  </div>
+                );
+              }
+              return groups.map(([runnerName, items], gIdx) => {
+                const m = items[0];
+                const mAge = ageLabel(m.ageSec);
+                const rowKey = `${prefix}-${m.id}-${gIdx}`;
+                const isWhyOpen = openReasonsId === rowKey;
+
+                return (
+                  <div key={rowKey} className="px-3 py-2">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 w-[135px] sm:w-[155px] shrink-0 min-w-0">
+                        <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 text-[10px] shrink-0">
+                          ?
+                        </span>
+                        <span className="font-sans text-[13px] font-semibold text-slate-900 dark:text-slate-100 truncate" title={runnerName}>
+                          {runnerName}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
+                        {items.map((item, oIdx) => {
+                          const oddsVal = Number(item.odds || 0);
+                          const prevVal = oIdx > 0 ? Number(items[oIdx - 1].odds || 0) : oddsVal;
+                          const arrow = oIdx > 0 && oddsVal < prevVal ? " ?" : oIdx > 0 && oddsVal > prevVal ? " ?" : "";
+                          const winPct = oddsVal > 1 ? Math.round((100 / oddsVal) * 0.95) : 0;
+                          const tier = getEdgeTier(item);
+                          const edge = Number(item.edgePts ?? 0);
+                          const isGreen = tier === "STRONG" || tier === "NORMAL" || edge >= 3 || item.signal === "ENTER" || winPct >= 58;
+                          return (
+                            <div
+                              key={`${item.id}-${oIdx}`}
+                              className={`min-w-[64px] px-2 py-1 rounded-md border text-center leading-tight ${
+                                isGreen
+                                  ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
+                                  : "bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                              }`}
+                            >
+                              <div className="font-mono text-[12px] font-extrabold whitespace-nowrap">
+                                {oddsVal.toFixed(2)}{arrow}
+                              </div>
+                              <div className={`font-mono text-[9.5px] font-semibold ${isGreen ? "text-emerald-50" : "text-slate-500 dark:text-slate-400"}`}>
+                                {winPct}% WIN
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-[10px] font-mono font-semibold text-rose-600 dark:text-rose-300">
+                          {mAge.text}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setOpenReasonsId(isWhyOpen ? null : rowKey)}
+                          className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                        >
+                          {isWhyOpen ? "Hide" : "Why"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isWhyOpen && m.reasons.length > 0 && (
+                      <ul className="space-y-1 mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-sans text-slate-700 dark:text-slate-300 list-disc pl-4">
+                        {m.reasons.map((r, rIdx) => (
+                          <li key={rIdx}>{r}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              });
+            };
 
             return (
-              <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
-                <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
-                    MATCH WINNER <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">▾</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                    {mwMarkets.length} {mwMarkets.length === 1 ? "selection" : "selections"}
-                  </span>
+              <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden flex-1 flex flex-col justify-between">
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(mwKey)}
+                    aria-expanded={isMwOpen}
+                    className="w-full flex items-center justify-between px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
+                      MATCH WINNER
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">
+                        {isMwOpen ? "?" : "?"}
+                      </span>
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      {mwMarkets.length} {mwMarkets.length === 1 ? "selection" : "selections"}
+                    </span>
+                  </button>
+
+                  {isMwOpen && (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {renderSelectionRows(mwMarkets, "mw")}
+                    </div>
+                  )}
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {mwGroups.map(([runnerName, items], gIdx) => {
-                    const m = items[0];
-                    const mAge = ageLabel(m.ageSec);
-                    const rowKey = `${m.id}-${gIdx}`;
-                    const isWhyOpen = openReasonsId === rowKey;
+                <div className={isMwOpen ? "border-t border-slate-200/80 dark:border-slate-800" : ""}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(bttsKey)}
+                    aria-expanded={isBttsOpen}
+                    className="w-full flex items-center justify-between px-3 py-1.5 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
+                      BTTS
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">
+                        {isBttsOpen ? "?" : "?"}
+                      </span>
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      {bttsMarkets.length} {bttsMarkets.length === 1 ? "selection" : "selections"}
+                    </span>
+                  </button>
 
-                    return (
-                      <div key={rowKey} className="px-3 py-2">
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <div className="flex items-center gap-2 w-[135px] sm:w-[155px] shrink-0 min-w-0">
-                            <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 text-[10px] shrink-0">
-                              ◉
-                            </span>
-                            <span className="font-sans text-[13px] font-semibold text-slate-900 dark:text-slate-100 truncate" title={runnerName}>
-                              {runnerName}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
-                            {items.map((item, oIdx) => {
-                              const oddsVal = Number(item.odds || 0);
-                              const prevVal = oIdx > 0 ? Number(items[oIdx - 1].odds || 0) : oddsVal;
-                              const arrow = oIdx > 0 && oddsVal < prevVal ? " ▼" : oIdx > 0 && oddsVal > prevVal ? " ▲" : "";
-                              const winPct = oddsVal > 1 ? Math.round((100 / oddsVal) * 0.95) : 0;
-                              const tier = getEdgeTier(item);
-                              const edge = Number(item.edgePts ?? 0);
-                              const isGreen = tier === "STRONG" || tier === "NORMAL" || edge >= 3 || item.signal === "ENTER" || winPct >= 58;
-                              return (
-                                <div
-                                  key={`${item.id}-${oIdx}`}
-                                  className={`min-w-[64px] px-2 py-1 rounded-md border text-center leading-tight ${
-                                    isGreen
-                                      ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
-                                      : "bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                                  }`}
-                                >
-                                  <div className="font-mono text-[12px] font-extrabold whitespace-nowrap">
-                                    {oddsVal.toFixed(2)}{arrow}
-                                  </div>
-                                  <div className={`font-mono text-[9.5px] font-semibold ${isGreen ? "text-emerald-50" : "text-slate-500 dark:text-slate-400"}`}>
-                                    {winPct}% WIN
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-[10px] font-mono font-semibold text-rose-600 dark:text-rose-300">{mAge.text}</span>
-                            <button
-                              type="button"
-                              onClick={() => setOpenReasonsId(isWhyOpen ? null : rowKey)}
-                              className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                            >
-                              {isWhyOpen ? "Hide" : "Why"}
-                            </button>
-                          </div>
-                        </div>
-
-                        {isWhyOpen && m.reasons.length > 0 && (
-                          <ul className="space-y-1 mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-sans text-slate-700 dark:text-slate-300 list-disc pl-4">
-                            {m.reasons.map((r, rIdx) => (
-                              <li key={rIdx}>{r}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
-                    BTTS <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">▸</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                    {bttsMarkets.length} {bttsMarkets.length === 1 ? "selection" : "selections"}
-                  </span>
+                  {isBttsOpen && (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-slate-100 dark:border-slate-800/80">
+                      {renderSelectionRows(bttsMarkets, "btts")}
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -665,15 +711,31 @@ export function InPlayBoard({
     return c;
   }, [all]);
 
+  const liveSportCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    const gamesBySport = new Map<string, Set<string>>();
+    for (const item of liveOnlyItems) {
+      const sp = String(item.sport || "").toUpperCase();
+      if (!sp) continue;
+      const set = gamesBySport.get(sp) ?? new Set<string>();
+      set.add(String(item.gameId || `${item.home}__${item.away}`));
+      gamesBySport.set(sp, set);
+    }
+    for (const req of REQUIRED_SPORTS) {
+      c[req.id] = gamesBySport.get(req.id)?.size ?? 0;
+    }
+    return c;
+  }, [liveOnlyItems]);
+
   useEffect(() => {
-    const activeCount = sportCounts[sport] ?? 0;
+    const activeCount = liveSportCounts[sport] ?? 0;
     if (activeCount === 0) {
-      const firstLive = REQUIRED_SPORTS.find((s) => (sportCounts[s.id] ?? 0) > 0);
+      const firstLive = REQUIRED_SPORTS.find((s) => (liveSportCounts[s.id] ?? 0) > 0);
       if (firstLive && firstLive.id !== sport) {
         setSport(firstLive.id);
       }
     }
-  }, [sportCounts, sport]);
+  }, [liveSportCounts, sport]);
 
   useEffect(() => {
     const fresh = sportItems.filter((p) => p.signal === "ENTER" && !loggedRef.current.has(p.id));
@@ -827,7 +889,7 @@ export function InPlayBoard({
           {/* 1st Row: Sport Strip (larger, primary font) + 2nd Row: Smaller Filter/Action Controls */}
           <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700/80 p-3 space-y-2.5 shadow-2xs">
             <div className="flex items-center gap-2 flex-nowrap overflow-x-auto whitespace-nowrap font-sans">
-              {REQUIRED_SPORTS.filter((sp) => (sportCounts[sp.id] ?? 0) > 0).length === 0 ? (
+              {REQUIRED_SPORTS.filter((sp) => (liveSportCounts[sp.id] ?? 0) > 0).length === 0 ? (
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs">
                   <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-85" />
@@ -838,9 +900,9 @@ export function InPlayBoard({
                   </span>
                 </span>
               ) : null}
-              {REQUIRED_SPORTS.filter((sp) => (sportCounts[sp.id] ?? 0) > 0).map((sp) => {
+              {REQUIRED_SPORTS.filter((sp) => (liveSportCounts[sp.id] ?? 0) > 0).map((sp) => {
                 const active = sport === sp.id;
-                const count = sportCounts[sp.id] ?? 0;
+                const count = liveSportCounts[sp.id] ?? 0;
                 const icon = SPORT_ICONS[sp.id] ?? "🏅";
                 return (
                   <button
@@ -848,14 +910,14 @@ export function InPlayBoard({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSport(sp.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-sans text-[13px] font-semibold tracking-tight transition-all cursor-pointer ${
+                    className={`h-7 px-3 rounded-lg text-[12px] font-semibold tracking-tight whitespace-nowrap transition cursor-pointer border inline-flex items-center gap-1.5 shrink-0 ${
                       active
-                        ? "bg-emerald-700 text-white shadow-xs"
-                        : "bg-neutral-100 dark:bg-slate-800 text-neutral-800 dark:text-slate-200 hover:bg-neutral-200 dark:hover:bg-slate-700"
+                        ? "bg-emerald-700 text-white border-emerald-800 shadow-2xs"
+                        : "bg-indigo-100/80 text-slate-900 border-indigo-200 hover:bg-indigo-200/70 dark:bg-slate-800/90 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-700"
                     }`}
                   >
-                    <span className="text-sm leading-none" aria-hidden="true">{icon}</span>
-                    <span>{sp.label}</span>
+                    <span className="text-[12px] leading-none" aria-hidden="true">{icon}</span>
+                    <span className="text-[12px] leading-none">{sp.label}</span>
                     <span className={`text-xs font-medium ${active ? "text-emerald-100" : "text-neutral-500 dark:text-slate-400"}`}>
                       ({count})
                     </span>
