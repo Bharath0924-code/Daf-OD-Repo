@@ -1,3 +1,25 @@
+﻿from dotenv import load_dotenv
+load_dotenv(override=True)
+
+import os
+import re
+from datetime import datetime, timezone
+from playwright.sync_api import sync_playwright
+from supabase import create_client
+
+from dafabet_feed_client import get_dafabet_urls
+from market_normalizer import MarketNormalizer, flush_to_supabase
+
+SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
+SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
+DAFABET_PROXY = os.getenv("DAFABET_PROXY")
+
+TARGET_URLS = get_dafabet_urls("prematch") or [
+    "https://sports.indiaplayzone.com/in/sports/240-FOOT"
+]
+
+supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
 
 def insert_prematch_totals_safe(supabase_client, rows):
     if not rows:
@@ -30,30 +52,6 @@ def insert_prematch_totals_safe(supabase_client, rows):
             except Exception as inner_exc:
                 if "23505" not in str(inner_exc):
                     raise
-
-
-
-
-from dotenv import load_dotenv
-load_dotenv(override=True)
-
-import os
-import re
-from datetime import datetime, timezone
-from playwright.sync_api import sync_playwright
-from supabase import create_client
-
-SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
-SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
-DAFABET_PROXY = os.getenv("DAFABET_PROXY")
-
-from dafabet_feed_client import get_dafabet_urls
-
-TARGET_URLS = get_dafabet_urls("prematch") or [
-    "https://sports.playveer.com/in/sports/240-FOOT"
-]
-
-supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 
 def split_teams(description: str) -> tuple[str, str]:
@@ -106,17 +104,20 @@ def index_event(ev: dict, events_by_id: dict, market_to_event: dict, is_live: bo
         return
 
     home, away = split_teams(desc)
-    league = extract_league(ev.get("eventPaths") or [])
-    if is_live and not league.startswith("[LIVE] "):
-        league = f"[LIVE] {league}"
+    league_clean = extract_league(ev.get("eventPaths") or [])
+    league_legacy = f"[LIVE] {league_clean}" if is_live and not league_clean.startswith("[LIVE] ") else league_clean
 
     commence = ev.get("eventDate") or datetime.now(timezone.utc).isoformat()
     events_by_id[str(eid)] = {
         "match_id": str(eid),
-        "sport": league,
+        "sport": "FOOTBALL",
+        "sport_code": "FOOT",
+        "league_name": league_clean,
+        "legacy_sport": league_legacy,
         "home_team": home,
         "away_team": away,
         "commence_time": str(commence),
+        "is_live": is_live,
     }
 
     for m in ev.get("markets") or []:
@@ -180,7 +181,7 @@ def parse_market_into_rows(
         if 0.5 <= point <= 9.5 and 1.01 <= odds_val <= 100.0:
             captured_rows.append({
                 "match_id": ev_info["match_id"],
-                "sport": ev_info["sport"],
+                "sport": ev_info["legacy_sport"],
                 "home_team": ev_info["home_team"],
                 "away_team": ev_info["away_team"],
                 "commence_time": ev_info["commence_time"],
@@ -250,13 +251,16 @@ def collect_dafabet_odds():
 
         page.on("response", handle_response)
 
-        print(f"Navigating to {TARGET_URLS[0]} ...")
-        page.goto(TARGET_URLS[0], wait_until="domcontentloaded", timeout=45000)
-        page.wait_for_timeout(10000)
-
-        for _ in range(5):
-            page.mouse.wheel(0, 1400)
-            page.wait_for_timeout(1200)
+        for target_url in TARGET_URLS:
+            print(f"Navigating to {target_url} ...")
+            try:
+                page.goto(target_url, wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_timeout(10000)
+                for _ in range(5):
+                    page.mouse.wheel(0, 1400)
+                    page.wait_for_timeout(1200)
+            except Exception as nav_exc:
+                print(f"Warning loading {target_url}: {nav_exc}")
 
         browser.close()
 
@@ -268,15 +272,28 @@ def collect_dafabet_odds():
     for r in captured_rows:
         key = (r["match_id"], r["outcome_name"], r["point"])
         deduped[key] = r
-
     rows = list(deduped.values())
-    print(
-        f"[{fetched_at}] Indexed Football events: {len(events_by_id)} | "
-        f"Markets inspected: {len(raw_markets)} | Captured O/U rows: {len(rows)}"
-    )
 
     if rows:
         insert_prematch_totals_safe(supabase, rows)
+
+    normalizer = MarketNormalizer("markets_config.json")
+    normalized = normalizer.normalize_batch(
+        raw_markets=raw_markets,
+        events_by_id=events_by_id,
+        market_to_event=market_to_event,
+        checkpoint_hint="OPEN",
+        fetched_at=fetched_at,
+    )
+    flush_to_supabase(supabase, normalized)
+
+    print(
+        f"[{fetched_at}] Football events: {len(events_by_id)} | "
+        f"Legacy O/U rows: {len(rows)} | "
+        f"Normalized markets upserted: {len(normalized['match_markets'])} | "
+        f"Snapshots written: {len(normalized['odds_snapshots'])} | "
+        f"Rejected: {len(normalized['rejected_feed_rows'])}"
+    )
 
 
 if __name__ == "__main__":

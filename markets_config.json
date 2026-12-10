@@ -1,59 +1,564 @@
 {
-  "markets": {
-    "totals_2_5": {
-      "enabled": true,
-      "market_type": "TOTAL_GOALS_2_5",
-      "sport_exclude": ["cricket"],
-      "point_min": 2.45,
-      "point_max": 2.55,
-      "side_a": { "label": "OVER 2.5", "outcomes": ["over", "match over"] },
-      "side_b": { "label": "UNDER 2.5", "outcomes": ["under", "match under"] },
-      "max_vig_pct": 12.0,
-      "min_ev": 0.01
+  "default_market_policy": {
+    "target_odds_band": {
+      "min": 1.3,
+      "max": 6.0
     },
-    "totals_1_5": {
+    "min_valid_odds": 1.2,
+    "max_valid_odds": 15.0,
+    "max_vig_pct": 10.0,
+    "drift_threshold_prob": 0.01,
+    "min_sample_size": 30,
+    "min_expected_ev": 0.03,
+    "reject_split_lines": true,
+    "block_simulated_events": true,
+    "record_snapshots": true,
+    "enable_pattern_matching": true,
+    "enable_alerts": true,
+    "checkpoints": [
+      "OPEN",
+      "DRIFT",
+      "CLOSE"
+    ]
+  },
+  "sports": {
+    "CRICKET": {
+      "dafabet_code": "CRIC",
+      "sport_id": 215,
       "enabled": true,
-      "market_type": "TOTAL_GOALS_1_5",
-      "sport_exclude": ["cricket"],
-      "point_min": 1.45,
-      "point_max": 1.55,
-      "side_a": { "label": "OVER 1.5", "outcomes": ["over", "match over"] },
-      "side_b": { "label": "UNDER 1.5", "outcomes": ["under", "match under"] },
-      "max_vig_pct": 12.0,
-      "min_ev": 0.01
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "POST_TOSS",
+        "POST_INNINGS_1",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_MATCH": {
+          "dafabet_market_tags": [
+            "Head To Head",
+            "Head To Head - Match",
+            "Match Winner"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            327
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false,
+          "checkpoints": [
+            "OPEN",
+            "DRIFT",
+            "POST_TOSS",
+            "POST_INNINGS_1",
+            "CLOSE"
+          ]
+        },
+        "TOTAL_SPREADS_1ST_INN": {
+          "dafabet_market_tags": [
+            "Total Spreads",
+            "Total Spreads - 1st Innings",
+            "1st Innings Total",
+            "Total Runs - 1st Innings"
+          ],
+          "scope": "1st Innings",
+          "period_ids": [
+            1,
+            100,
+            101
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 20.0,
+          "max_line": 650.0,
+          "checkpoints": [
+            "OPEN",
+            "DRIFT",
+            "POST_TOSS",
+            "CLOSE"
+          ]
+        },
+        "AFTER_1ST_INNINGS_WINNER": {
+          "dafabet_market_tags": [
+            "After First Innings Winner",
+            "After First Innings Winner - Match",
+            "1st Innings Winner"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            102
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false,
+          "checkpoints": [
+            "POST_INNINGS_1",
+            "CLOSE"
+          ]
+        }
+      }
     },
-    "totals_3_5": {
+    "FOOTBALL": {
+      "dafabet_code": "FOOT",
+      "sport_id": 240,
       "enabled": true,
-      "market_type": "TOTAL_GOALS_3_5",
-      "sport_exclude": ["cricket"],
-      "point_min": 3.45,
-      "point_max": 3.55,
-      "side_a": { "label": "OVER 3.5", "outcomes": ["over", "match over"] },
-      "side_b": { "label": "UNDER 3.5", "outcomes": ["under", "match under"] },
-      "max_vig_pct": 12.0,
-      "min_ev": 0.01
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "WDW_REGULAR": {
+          "dafabet_market_tags": [
+            "Win/Draw/Win",
+            "Win/Draw/Win - Regular Time",
+            "1X2"
+          ],
+          "scope": "Regular Time",
+          "period_ids": [
+            100
+          ],
+          "sides": [
+            "HOME",
+            "DRAW",
+            "AWAY"
+          ],
+          "has_line": false
+        },
+        "WDW_FIRST_HALF": {
+          "dafabet_market_tags": [
+            "1st Half Win/Draw/Win",
+            "Win/Draw/Win",
+            "Win/Draw/Win - First Half"
+          ],
+          "scope": "First Half",
+          "period_ids": [
+            1,
+            101,
+            102
+          ],
+          "sides": [
+            "HOME",
+            "DRAW",
+            "AWAY"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_REGULAR": {
+          "dafabet_market_tags": [
+            "Over/Under",
+            "Over/Under - Regular Time",
+            "Total Goals"
+          ],
+          "scope": "Regular Time",
+          "period_ids": [
+            100
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "allowed_lines": [
+            0.5,
+            1.5,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.5
+          ]
+        },
+        "DOUBLE_CHANCE_REGULAR": {
+          "dafabet_market_tags": [
+            "Double Chance",
+            "Double Chance - Regular Time"
+          ],
+          "scope": "Regular Time",
+          "period_ids": [
+            100
+          ],
+          "sides": [
+            "1X",
+            "X2",
+            "12"
+          ],
+          "has_line": false
+        },
+        "BTTS_REGULAR": {
+          "dafabet_market_tags": [
+            "Both Teams To Score",
+            "Both Teams To Score - Regular Time"
+          ],
+          "scope": "Regular Time",
+          "period_ids": [
+            100
+          ],
+          "sides": [
+            "YES",
+            "NO"
+          ],
+          "has_line": false
+        }
+      }
     },
-    "btts": {
+    "TENNIS": {
+      "dafabet_code": "TENN",
+      "sport_id": 239,
       "enabled": true,
-      "market_type": "BTTS",
-      "sport_exclude": ["cricket"],
-      "point_min": -0.01,
-      "point_max": 0.01,
-      "side_a": { "label": "BTTS YES", "outcomes": ["yes"] },
-      "side_b": { "label": "BTTS NO", "outcomes": ["no"] },
-      "max_vig_pct": 12.0,
-      "min_ev": 0.01
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_MATCH": {
+          "dafabet_market_tags": [
+            "Head To Head",
+            "Head To Head - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            113
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false
+        },
+        "EXACT_SETS_MATCH": {
+          "dafabet_market_tags": [
+            "Exact Number of Sets",
+            "Exact Number of Sets - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            113
+          ],
+          "sides": [
+            "MULTI"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_GAMES_MATCH": {
+          "dafabet_market_tags": [
+            "Over/Under Games",
+            "Over/Under Games - Match",
+            "Total Games"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            113
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 12.5,
+          "max_line": 55.5
+        },
+        "CORRECT_SCORE_MATCH": {
+          "dafabet_market_tags": [
+            "Correct Score",
+            "Correct Score - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            113
+          ],
+          "sides": [
+            "MULTI"
+          ],
+          "has_line": false
+        }
+      }
     },
-    "two_way_winner": {
-      "enabled": false,
-      "market_type": "TWO_WAY_WINNER",
-      "sport_exclude": [],
-      "point_min": -0.01,
-      "point_max": 0.01,
-      "side_a": { "label": "HOME WIN", "outcomes": ["home"] },
-      "side_b": { "label": "AWAY WIN", "outcomes": ["away"] },
-      "max_vig_pct": 12.0,
-      "min_ev": 0.01
+    "BASKETBALL": {
+      "dafabet_code": "BASK",
+      "sport_id": 227,
+      "enabled": true,
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_MATCH": {
+          "dafabet_market_tags": [
+            "Head to Head",
+            "Head To Head",
+            "Head to Head - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            209,
+            341
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_MATCH": {
+          "dafabet_market_tags": [
+            "Over/Under",
+            "Over/Under - Match",
+            "Total Points"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            209,
+            341
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 120.5,
+          "max_line": 275.5
+        }
+      }
+    },
+    "VOLLEYBALL": {
+      "dafabet_code": "VOLL",
+      "sport_id": null,
+      "enabled": true,
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_MATCH": {
+          "dafabet_market_tags": [
+            "Head To Head",
+            "Head To Head - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            142
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_POINTS_MATCH": {
+          "dafabet_market_tags": [
+            "Over/Under Points",
+            "Over/Under Points - Match",
+            "Total Points"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            142
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 110.5,
+          "max_line": 235.5
+        }
+      }
+    },
+    "BADMINTON": {
+      "dafabet_code": "BADM",
+      "sport_id": null,
+      "enabled": true,
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_MATCH": {
+          "dafabet_market_tags": [
+            "Head To Head",
+            "Head To Head - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            5000
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_POINTS_MATCH": {
+          "dafabet_market_tags": [
+            "Over/Under - Points",
+            "Over/Under Points",
+            "Over/Under Points - Match",
+            "Total Points"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            5000
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 55.5,
+          "max_line": 115.5
+        },
+        "NUMBER_OF_GAMES_MATCH": {
+          "dafabet_market_tags": [
+            "Number of Games Played",
+            "Number of Games Played - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100
+          ],
+          "sides": [
+            "MULTI"
+          ],
+          "has_line": false
+        }
+      }
+    },
+    "TABLE_TENNIS": {
+      "dafabet_code": "TABL",
+      "sport_id": 245,
+      "enabled": true,
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_MATCH": {
+          "dafabet_market_tags": [
+            "Head To Head",
+            "Head To Head - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            308
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_POINTS_MATCH": {
+          "dafabet_market_tags": [
+            "Over/Under Points",
+            "Over/Under Points - Match",
+            "Total Points"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            308
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 45.5,
+          "max_line": 135.5
+        },
+        "CORRECT_SCORE_MATCH": {
+          "dafabet_market_tags": [
+            "Correct Score",
+            "Correct Score - Match"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            308
+          ],
+          "sides": [
+            "MULTI"
+          ],
+          "has_line": false
+        }
+      }
+    },
+    "ICE_HOCKEY": {
+      "dafabet_code": "ICEH",
+      "sport_id": 210,
+      "enabled": true,
+      "checkpoints": [
+        "OPEN",
+        "DRIFT",
+        "CLOSE"
+      ],
+      "markets": {
+        "HEAD_TO_HEAD_REGULAR": {
+          "dafabet_market_tags": [
+            "Head To Head",
+            "Head To Head - Regular Time",
+            "Win/Draw/Win"
+          ],
+          "scope": "Regular Time",
+          "period_ids": [
+            100,
+            317
+          ],
+          "sides": [
+            "SIDE_A",
+            "SIDE_B",
+            "DRAW"
+          ],
+          "has_line": false
+        },
+        "OVER_UNDER_GOALS_MATCH": {
+          "dafabet_market_tags": [
+            "Over/Under Total Goals",
+            "Over/Under Total Goals - Match",
+            "Over/Under",
+            "Total Goals"
+          ],
+          "scope": "Match",
+          "period_ids": [
+            100,
+            317
+          ],
+          "sides": [
+            "OVER",
+            "UNDER"
+          ],
+          "has_line": true,
+          "min_line": 3.5,
+          "max_line": 9.5
+        }
+      }
     }
   }
 }
