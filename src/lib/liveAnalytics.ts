@@ -17,6 +17,7 @@
 export interface LiveLineFeature {
   key: string;
   match_id: string;
+  sport?: string;
   league: string;
   home_team: string;
   away_team: string;
@@ -155,6 +156,7 @@ export function buildLiveLineFeatures(ticks: LiveRawTick[]): LiveLineFeature[] {
     out.push({
       key,
       match_id: last.match_id,
+      sport: last.sport?.trim() || "",
       league: last.sport?.trim() || "Football",
       home_team: last.home_team,
       away_team: last.away_team,

@@ -1663,16 +1663,14 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               .range(from, to),
           { pageSize: 1000, maxRows: 2000 }
         ),
-        supabase
-          .from("matches")
-          .select("id,sport,league,home_team,away_team,kickoff_at,status,updated_at")
-          .order("updated_at", { ascending: false })
-          .limit(4000),
-        supabase
-          .from("match_markets")
-          .select("*")
-          .order("updated_at", { ascending: false })
-          .limit(5000),
+        fetch("/api/live-markets", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
+          .then((d) => ({ data: Array.isArray(d?.matches) ? d.matches : [] }))
+          .catch(() => ({ data: [] })),
+        fetch("/api/live-markets", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
+          .then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] }))
+          .catch(() => ({ data: [] })),
       ]);
 
       const normSlug = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -1787,7 +1785,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               home_team: homeTeam,
               away_team: awayTeam,
               commence_time: commence,
-              match_minute: 0,
+              match_minute: Math.max(1, Number(String(matchInfo?.match_clock || '').replace(/[^0-9]/g, '')) || 1),
               current_home_goals: 0,
               current_away_goals: 0,
               bookmaker: "Dafabet",
@@ -2625,7 +2623,7 @@ const latestTickMs = useMemo(() => {
           /(?:^|\b)(FT|AET|PEN|FINISHED|ENDED|CANCELLED|POSTPONED)(?:\b|$)/.test(statusUpper) ||
           /(?:^|\b)(FT|AET|PEN)(?:\b|$)/.test(scoreUpper);
         const minuteNum = Number(lf.match_minute);
-        if (isFinished || !Number.isFinite(minuteNum) || minuteNum <= 0) {
+        if (isFinished || !Number.isFinite(minuteNum) || minuteNum < 0) {
           return false;
         }
         const cleanId = String(lf.match_id || "").replace(/^dafabet_/, "");
@@ -4158,11 +4156,7 @@ const latestTickMs = useMemo(() => {
             );
 
       if (activeTab === "IN_PLAY") {
-        const filteredInPlayFeatures =
-          inPlaySport === "ALL"
-            ? allFeatures
-            : allFeatures.filter((f: any) => String(f?.sport ?? "").toUpperCase() === inPlaySport);
-        const inPlayDesktopModel = buildDesktopLiveFeedModel(filteredInPlayFeatures, nowMs || Date.now());
+        const inPlayDesktopModel = buildDesktopLiveFeedModel(allFeatures, nowMs || Date.now());
         return (
           <div className="mt-2">
             <InPlayBoard
