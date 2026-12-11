@@ -1608,55 +1608,166 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         gradedRows,
         liveTickRows,
         livePredRows,
+        matchRowsRes,
+        marketRowsRes,
       ] = await Promise.all([
-        fetchAllRows<any>((from, to) =>
-    supabase
-      .from("prematch_totals")
-      .select(
-            "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
-          )
-      .eq("bookmaker", "Dafabet")
-      .order("fetched_at", { ascending: false })
-      .range(from, to)
-  ),
+        fetchAllRows<any>(
+          (from, to) =>
+            supabase
+              .from("prematch_totals")
+              .select(
+                "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
+              )
+              .eq("bookmaker", "Dafabet")
+              .order("fetched_at", { ascending: false })
+              .range(from, to),
+          { pageSize: 1000, maxRows: 2500 }
+        ),
         supabase
           .from("prematch_results")
-          .select("match_id,home_goals,away_goals,total_goals"),
-        // Pull pre-match reference odds so winners AND losers land in the same odds band.
-        // Falls back to the base columns if the extended select is not available.
+          .select("match_id,home_goals,away_goals,total_goals")
+          .limit(2500),
         (async () => {
           const extended = await supabase
-            /* paged via fetchAllRows below */ .from("graded_line_outcomes").select(
+            .from("graded_line_outcomes")
+            .select(
               "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds,open_odds,closing_odds"
-            ).limit(50000);
+            )
+            .limit(5000);
           if (!extended.error) return extended;
           return await supabase
-            /* paged via fetchAllRows below */ .from("graded_line_outcomes").select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds").limit(50000);
+            .from("graded_line_outcomes")
+            .select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds")
+            .limit(5000);
         })(),
-        fetchAllRows<any>((from, to) =>
-    supabase
-      .from("live_totals_ticks")
-      .select(
-            "match_id,sport,home_team,away_team,commence_time,match_minute,current_home_goals,current_away_goals,bookmaker,outcome_name,point,odds,fetched_at"
+        fetchAllRows<any>(
+          (from, to) =>
+            supabase
+              .from("live_totals_ticks")
+              .select(
+                "match_id,sport,home_team,away_team,commence_time,match_minute,current_home_goals,current_away_goals,bookmaker,outcome_name,point,odds,fetched_at"
+              )
+              .order("fetched_at", { ascending: false })
+              .range(from, to),
+          { pageSize: 1000, maxRows: 2500 }
+        ),
+        fetchAllRows<any>(
+          (from, to) =>
+            supabase
+              .from("live_predictions")
+              .select(
+                "match_id,point,outcome_name,predicted_win_pct,fair_odds,edge_pct,prematch_move_pct,signal_tag,updated_at"
+              )
+              .order("updated_at", { ascending: false })
+              .range(from, to),
+          { pageSize: 1000, maxRows: 2000 }
+        ),
+        supabase
+          .from("matches")
+          .select("id,canonical_match_id,sport,league,home_team,away_team,commence_time,status")
+          .limit(1500),
+        supabase
+          .from("match_markets")
+          .select(
+            "canonical_match_id,market_type,line,status,side_a_label,side_a_odds,side_b_label,side_b_odds,draw_label,draw_odds,extra_outcomes,updated_at"
           )
-      .order("fetched_at", { ascending: false })
-      .range(from, to)
-  ),
-        fetchAllRows<any>((from, to) =>
-    supabase
-      .from("live_predictions")
-      .select(
-            "match_id,point,outcome_name,predicted_win_pct,fair_odds,edge_pct,prematch_move_pct,signal_tag,updated_at"
-          )
-      .order("updated_at", { ascending: false })
-      .range(from, to)
-  ),
+          .order("updated_at", { ascending: false })
+          .limit(2500),
       ]);
 
-      setTicks(filterOverUnder((tickRows as any[]) ?? []) as RawTick[]);
+      const matchByKey = new Map<string, any>();
+      for (const m of (matchRowsRes as any)?.data ?? []) {
+        if (m?.canonical_match_id) matchByKey.set(String(m.canonical_match_id), m);
+        if (m?.id) matchByKey.set(String(m.id), m);
+      }
+
+      const marketPrematchTicks: RawTick[] = [];
+      const marketLiveTicks: LiveRawTick[] = [];
+
+      for (const mkt of (marketRowsRes as any)?.data ?? []) {
+        const canonId = String(mkt?.canonical_match_id || "");
+        const matchInfo = matchByKey.get(canonId);
+        if (!matchInfo) continue;
+
+        const mType = String(mkt?.market_type || "MARKET").toUpperCase();
+        const lineNum = Number(mkt?.line ?? 0);
+        const fetchedAt = String(mkt?.updated_at || new Date().toISOString());
+        const commence = String(matchInfo?.commence_time || fetchedAt);
+        const homeTeam = String(matchInfo?.home_team || "");
+        const awayTeam = String(matchInfo?.away_team || "");
+        const sportVal = matchInfo?.sport ? String(matchInfo.sport) : null;
+        const st = String(matchInfo?.status || mkt?.status || "NS").toUpperCase();
+        const isLiveMatch = st === "LIVE" || st === "HT" || st === "IN_PLAY";
+
+        const pairs: Array<{ label: string | null | undefined; odds: unknown }> = [
+          { label: mkt?.side_a_label, odds: mkt?.side_a_odds },
+          { label: mkt?.side_b_label, odds: mkt?.side_b_odds },
+          { label: mkt?.draw_label, odds: mkt?.draw_odds },
+        ];
+        if (mkt?.extra_outcomes && typeof mkt.extra_outcomes === "object") {
+          for (const [k, v] of Object.entries(mkt.extra_outcomes as Record<string, unknown>)) {
+            pairs.push({ label: k, odds: v });
+          }
+        }
+
+        for (const pItem of pairs) {
+          const label = String(pItem.label || "").trim();
+          const oddsVal = Number(pItem.odds);
+          if (!label || !Number.isFinite(oddsVal) || oddsVal <= 1) continue;
+
+          const outcomeName =
+            mType === "HEAD_TO_HEAD_MATCH" || mType === "MATCH_WINNER"
+              ? label
+              : `${mType}: ${label}`;
+
+          if (isLiveMatch) {
+            marketLiveTicks.push({
+              match_id: canonId,
+              sport: sportVal,
+              home_team: homeTeam,
+              away_team: awayTeam,
+              commence_time: commence,
+              match_minute: 0,
+              current_home_goals: 0,
+              current_away_goals: 0,
+              bookmaker: "Dafabet",
+              outcome_name: outcomeName,
+              point: lineNum,
+              odds: oddsVal,
+              fetched_at: fetchedAt,
+            } as LiveRawTick);
+          } else {
+            marketPrematchTicks.push({
+              match_id: canonId,
+              sport: sportVal,
+              home_team: homeTeam,
+              away_team: awayTeam,
+              commence_time: commence,
+              bookmaker: "Dafabet",
+              outcome_name: outcomeName,
+              point: lineNum,
+              odds: oddsVal,
+              fetched_at: fetchedAt,
+            });
+          }
+        }
+      }
+
+      const mergedPrematch = [
+        ...(filterOverUnder((tickRows as any[]) ?? []) as RawTick[]),
+        ...marketPrematchTicks,
+      ];
+      const mergedLive = [
+        ...(filterOverUnder((liveTickRows as any[]) ?? []) as LiveRawTick[]),
+        ...marketLiveTicks,
+      ];
+
+      setTicks(mergedPrematch);
       setResults((((resultRows as any)?.data ?? resultRows) as RawResult[]) ?? []);
-      setGradedOutcomes(filterOverUnder((((gradedRows as any)?.data ?? gradedRows) as any[]) ?? []) as RawGradedOutcome[]);
-      setLiveTicks(filterOverUnder((liveTickRows as any[]) ?? []) as LiveRawTick[]);
+      setGradedOutcomes(
+        filterOverUnder((((gradedRows as any)?.data ?? gradedRows) as any[]) ?? []) as RawGradedOutcome[]
+      );
+      setLiveTicks(mergedLive);
       setLivePredictions((livePredRows as LivePredictionRow[]) ?? []);
       setNowMs(Date.now());
       await fetchLiveScores();
