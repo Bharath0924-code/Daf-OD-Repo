@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
 
   const mapMatchRow = (item: IngestMatchPayload, hasEventId: boolean) => ({
     id: item.id,
+    canonical_match_id: item.id,
     sport: item.sport,
     league: item.league,
     country: item.country ?? null,

@@ -590,7 +590,7 @@ async function runCollector() {
       activeFeed = feed;
       try {
         await page.goto(feed.url, { waitUntil: "domcontentloaded", timeout: 12000 });
-        await page.waitForTimeout(1600);
+        await page.waitForTimeout(2400);
       } catch {
         console.warn(`[Playveer Collector] LIVE nav warning on ${feed.url}`);
       }

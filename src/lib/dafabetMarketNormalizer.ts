@@ -36,6 +36,7 @@ export const DAFABET_SPORT_MARKETS: Record<DafabetSportKey, SportMarketOption[]>
   ],
   CRICKET: [
     { id: "CR_H2H_MATCH", label: "Head To Head - Match", kind: "2WAY" },
+    { id: "CR_WDW_MATCH", label: "Win/Draw/Win - Match", kind: "3WAY" },
     { id: "CR_1ST_INN_TOTAL_RUNS", label: "First Innings Total Runs - 1st Innings", kind: "OU" },
   ],
   FOOTBALL: [
@@ -76,6 +77,7 @@ export const DAFABET_SPORT_MARKETS: Record<DafabetSportKey, SportMarketOption[]>
     { id: "IH_WDW_REGULAR", label: "Win/Draw/Win - Regular Time", kind: "3WAY" },
     { id: "IH_H2H_REGULAR", label: "Head To Head - Regular Time", kind: "2WAY" },
     { id: "IH_BTTS_REGULAR", label: "Both Teams To Score - Regular Time", kind: "2WAY" },
+    { id: "IH_OU_TOTAL_GOALS_MATCH", label: "Over/Under Total Goals - Match", kind: "OU" },
   ],
 };
 
@@ -128,6 +130,9 @@ export function normalizeDafabetMarket(
   }
 
   if (sportKey === "CRICKET") {
+    if (up === "CR_WDW_MATCH" || up === "WIN_DRAW_WIN" || up === "1X2") {
+      return { allowed: true, sportKey, marketKey: "CR_WDW_MATCH", marketLabel: "Win/Draw/Win - Match" };
+    }
     if (up === "CR_H2H_MATCH" || up === "MATCH_WINNER" || (/HEAD_TO_HEAD|H2H/.test(up) && !/1ST|FIRST|INN|TOSS/.test(up))) {
       return { allowed: true, sportKey, marketKey: "CR_H2H_MATCH", marketLabel: "Head To Head - Match" };
     }
@@ -241,6 +246,9 @@ export function normalizeDafabetMarket(
     }
     if (up === "IH_BTTS_REGULAR" || up === "BTTS" || (/BOTH_TEAMS_TO_SCORE|BTTS/.test(up) && !/(PERIOD|1P|2P|3P)/.test(up))) {
       return { allowed: true, sportKey, marketKey: "IH_BTTS_REGULAR", marketLabel: "Both Teams To Score - Regular Time" };
+    }
+    if (up === "IH_OU_TOTAL_GOALS_MATCH" || (/(OVER_UNDER|OU|TOTAL).*GOAL/.test(up) && !/(PERIOD|1P|2P|3P|TEAM)/.test(up))) {
+      return { allowed: true, sportKey, marketKey: "IH_OU_TOTAL_GOALS_MATCH", marketLabel: "Over/Under Total Goals - Match" };
     }
     return { allowed: false, sportKey, marketKey: up, marketLabel: raw };
   }
