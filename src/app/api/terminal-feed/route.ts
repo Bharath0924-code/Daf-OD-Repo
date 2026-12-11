@@ -9,7 +9,6 @@ import {
   MARKET_REGISTRY_VERSION,
 } from "@/lib/dafabetMarketNormalizer";
 
-export const dynamic = "force-dynamic";
 
 const DISALLOWED_MARKETS = new Set(["CR_WDW_MATCH", "IH_WDW_REGULAR"]);
 

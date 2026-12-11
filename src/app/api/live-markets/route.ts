@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/sharedFeedStore";
 import { isSrlMatch } from "@/lib/srlFilter";
 
-export const dynamic = "force-dynamic";
 
 export async function GET() {
+  await connection();
   if (!serverSupabase) {
     return NextResponse.json(
       { ok: false, error: "Server Supabase not configured", matches: [], markets: [] },
