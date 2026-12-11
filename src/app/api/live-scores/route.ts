@@ -10,7 +10,8 @@ export interface LiveScoreItem {
   statusDetail: string;
   isLive: boolean;
   leagueName: string;
-  source?: "Sofascore" | "ESPN";
+  sport?: string;
+  source?: "Sofascore" | "ESPN" | "Supabase";
 }
 
 const TEAM_ALIASES: Record<string, string> = {
@@ -93,6 +94,7 @@ async function fetchSofascoreScores(): Promise<LiveScoreItem[]> {
           statusDetail: statusDesc || (isLive ? "LIVE" : "FT"),
           isLive,
           leagueName,
+          sport: "football",
           source: "Sofascore",
         });
       }
@@ -172,6 +174,7 @@ async function fetchEspnScores(): Promise<LiveScoreItem[]> {
         statusDetail,
         isLive,
         leagueName,
+        sport: "football",
         source: "ESPN",
       });
     }
@@ -182,16 +185,69 @@ async function fetchEspnScores(): Promise<LiveScoreItem[]> {
   }
 }
 
+import { createClient } from "@supabase/supabase-js";
+
+async function fetchSupabaseLiveMatches(): Promise<LiveScoreItem[]> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key =
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return [];
+
+    const supabase = createClient(url, key, { auth: { persistSession: false } });
+    const { data, error } = await supabase
+      .from("matches")
+      .select("id, sport, league, home_team, away_team, status, home_score, away_score")
+      .eq("status", "LIVE")
+      .limit(500);
+
+    if (error || !Array.isArray(data)) return [];
+
+    return data
+      .map((row): LiveScoreItem | null => {
+        const homeTeam = String(row.home_team ?? "").trim();
+        const awayTeam = String(row.away_team ?? "").trim();
+        if (!homeTeam || !awayTeam) return null;
+
+        const homeScore = String(row.home_score ?? "0");
+        const awayScore = String(row.away_score ?? "0");
+        const totalGoals =
+          (Number.parseInt(homeScore, 10) || 0) +
+          (Number.parseInt(awayScore, 10) || 0);
+        const sportKey = String(row.sport ?? "football").trim().toLowerCase();
+
+        return {
+          id: `sb-${String(row.id)}`,
+          homeTeam,
+          awayTeam,
+          homeScore,
+          awayScore,
+          totalGoals,
+          statusDetail: "LIVE",
+          isLive: true,
+          leagueName: String(row.league ?? sportKey.toUpperCase()),
+          sport: sportKey,
+          source: "Supabase",
+        };
+      })
+      .filter((x): x is LiveScoreItem => x !== null);
+  } catch {
+    return [];
+  }
+}
+
 export async function GET() {
-  const [sofaScores, espnScores] = await Promise.all([
+  const [sofaScores, espnScores, sbScores] = await Promise.all([
     fetchSofascoreScores(),
     fetchEspnScores(),
+    fetchSupabaseLiveMatches(),
   ]);
 
   const merged: LiveScoreItem[] = [...sofaScores];
   const seenPairs = new Set(sofaScores.map((s) => pairKey(s.homeTeam, s.awayTeam)));
 
-  for (const item of espnScores) {
+  for (const item of [...espnScores, ...sbScores]) {
     const key = pairKey(item.homeTeam, item.awayTeam);
     if (!seenPairs.has(key)) {
       seenPairs.add(key);
@@ -205,6 +261,7 @@ export async function GET() {
       counts: {
         sofascore: sofaScores.length,
         espn: espnScores.length,
+        supabase: sbScores.length,
         total: merged.length,
       },
     },
