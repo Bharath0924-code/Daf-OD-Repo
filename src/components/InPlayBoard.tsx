@@ -459,12 +459,14 @@ function ExpandableGameRow({
                           const winPct = oddsVal > 1 ? Math.round((100 / oddsVal) * 0.95) : 0;
                           const tier = getEdgeTier(item);
                           const edge = Number(item.edgePts ?? 0);
+                          const isLocked = item.signal === "STALE" || item.signal === "AVOID";
                           const isGreen =
-                            tier === "STRONG" ||
-                            tier === "NORMAL" ||
-                            edge >= 3 ||
-                            item.signal === "ENTER" ||
-                            winPct >= 58;
+                            !isLocked &&
+                            (tier === "STRONG" ||
+                              tier === "NORMAL" ||
+                              edge >= 3 ||
+                              item.signal === "ENTER" ||
+                              winPct >= 58);
                           return (
                             <div
                               key={`${item.id}-${oIdx}`}
