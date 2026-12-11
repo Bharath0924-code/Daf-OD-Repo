@@ -4,6 +4,11 @@ import { computeNoVigProb } from "@/lib/predictionEngine";
 import { archiveSettledMatchOdds, settleCompletedMatch } from "@/lib/settlementEngine";
 import { serverSupabase } from "@/lib/sharedFeedStore";
 
+const isOverUnderKey = (k: string) => k === "TOTALS" || k.startsWith("OU_") || k === "TOTAL_POINTS" || k === "TOTAL_GAMES" || k === "1ST_INN_TOTAL_RUNS";
+
+
+
+
 interface IngestMarketPayload {
   marketKey: string;
   selection: string;
@@ -259,74 +264,216 @@ export async function POST(req: NextRequest) {
     }
 
     const pairedMarketMap = new Map<string, Record<string, unknown>>();
-    const liveMarketTicks: Record<string, unknown>[] = [];
+    const liveGroupedMap = new Map<string, Record<string, unknown>>();
+    const ouLadderByMatch = new Map<string, Record<string, { over?: number; under?: number }>>();
+
+
+    const computeVigAndFair = (a: number | null, b: number | null, d: number | null) => {
+      const invA = a && a > 1 ? 1 / a : 0;
+      const invB = b && b > 1 ? 1 / b : 0;
+      const invD = d && d > 1 ? 1 / d : 0;
+      const sum = invA + invB + invD;
+      if (sum <= 0) {
+        return { vig_pct: null, fair_prob_a: null, fair_prob_b: null, fair_prob_draw: null };
+      }
+      return {
+        vig_pct: Number(((sum - 1) * 100).toFixed(3)),
+        fair_prob_a: invA > 0 ? Number((invA / sum).toFixed(4)) : null,
+        fair_prob_b: invB > 0 ? Number((invB / sum).toFixed(4)) : null,
+        fair_prob_draw: invD > 0 ? Number((invD / sum).toFixed(4)) : null,
+      };
+    };
 
     for (const item of matches) {
       if (!item.markets || item.markets.length === 0) continue;
       const sport = item.sport.toLowerCase();
+      const statusUpper = String(item.status || "NS").toUpperCase();
+
       for (const m of item.markets) {
         const lineVal = typeof m.line === "number" && Number.isFinite(m.line) ? m.line : 0;
         const mKey = String(m.marketKey || "MATCH_WINNER").toUpperCase();
+        const selRaw = String(m.selection || "").trim();
+        const selLower = selRaw.toLowerCase();
+        const oddsNum = Number(m.odds);
+        if (!selRaw || !Number.isFinite(oddsNum) || oddsNum <= 1) continue;
 
-        if (item.status === "NS") {
-          const groupKey = `${item.id}|${mKey}|${lineVal}`;
-          const existingRow = pairedMarketMap.get(groupKey);
-          const prevOutcomes = ((existingRow?.extra_outcomes as Record<string, number>) ?? {});
-          const nextOutcomes: Record<string, number> = { ...prevOutcomes, [String(m.selection)]: Number(m.odds) };
+        const groupKey = `${item.id}|${mKey}|${lineVal}`;
+        const existingRow = pairedMarketMap.get(groupKey);
+        const prevOutcomes = (existingRow?.extra_outcomes as Record<string, number>) ?? {};
+        const nextOutcomes: Record<string, number> = { ...prevOutcomes, [selRaw]: oddsNum };
 
-          let sideALabel = (existingRow?.side_a_label as string | null) ?? null;
-          let sideAOdds = (existingRow?.side_a_odds as number | null) ?? null;
-          let sideBLabel = (existingRow?.side_b_label as string | null) ?? null;
-          let sideBOdds = (existingRow?.side_b_odds as number | null) ?? null;
-          let drawLabel = (existingRow?.draw_label as string | null) ?? null;
-          let drawOdds = (existingRow?.draw_odds as number | null) ?? null;
+        let sideALabel = (existingRow?.side_a_label as string | null) ?? null;
+        let sideAOdds = (existingRow?.side_a_odds as number | null) ?? null;
+        let sideBLabel = (existingRow?.side_b_label as string | null) ?? null;
+        let sideBOdds = (existingRow?.side_b_odds as number | null) ?? null;
+        let drawLabel = (existingRow?.draw_label as string | null) ?? null;
+        let drawOdds = (existingRow?.draw_odds as number | null) ?? null;
 
-          const selLower = String(m.selection || "").trim().toLowerCase();
-          const oddsNum = Number(m.odds);
-          if (selLower === "draw" || selLower === "x") {
-            drawLabel = String(m.selection);
-            drawOdds = oddsNum;
-          } else if (!sideALabel || sideALabel === String(m.selection)) {
-            sideALabel = String(m.selection);
-            sideAOdds = oddsNum;
-          } else if (!sideBLabel || sideBLabel === String(m.selection)) {
-            sideBLabel = String(m.selection);
-            sideBOdds = oddsNum;
-          }
+        if (selLower === "draw" || selLower === "x") {
+          drawLabel = selRaw;
+          drawOdds = oddsNum;
+        } else if (selLower.startsWith("over")) {
+          sideALabel = selRaw;
+          sideAOdds = oddsNum;
+        } else if (selLower.startsWith("under")) {
+          sideBLabel = selRaw;
+          sideBOdds = oddsNum;
+        } else if (!sideALabel || sideALabel === selRaw) {
+          sideALabel = selRaw;
+          sideAOdds = oddsNum;
+        } else if (!sideBLabel || sideBLabel === selRaw) {
+          sideBLabel = selRaw;
+          sideBOdds = oddsNum;
+        }
 
-          pairedMarketMap.set(groupKey, {
-            canonical_match_id: String(item.id),
-            dafabet_market_id: String((m as { marketId?: string }).marketId || `${item.id}:${mKey}:${lineVal}`),
-            period_id: Number((m as { periodId?: number }).periodId ?? 0),
-            market_type: mKey,
-            market_scope: String((m as { marketScope?: string }).marketScope || "FULL_TIME"),
-            line: lineVal,
-            status: String(item.status),
-            side_a_label: sideALabel,
-            side_a_odds: sideAOdds,
-            side_b_label: sideBLabel,
-            side_b_odds: sideBOdds,
-            draw_label: drawLabel,
-            draw_odds: drawOdds,
-            extra_outcomes: nextOutcomes,
-            is_suspended: Boolean(m.isSuspended),
-            seen_count: Number(existingRow?.seen_count ?? 0) + 1,
-            last_seen_at: nowIso,
-            updated_at: nowIso,
-          });
-        } else if (item.status === "LIVE" || item.status === "HT") {
-          liveMarketTicks.push({
+        const vigMetrics = computeVigAndFair(sideAOdds, sideBOdds, drawOdds);
+        const rowPayload: Record<string, unknown> = {
+          canonical_match_id: String(item.id),
+          dafabet_market_id: String((m as { marketId?: string }).marketId || `${item.id}:${mKey}:${lineVal}`),
+          period_id: Number((m as { periodId?: number }).periodId ?? 0),
+          market_type: mKey,
+          market_scope: String((m as { marketScope?: string }).marketScope || "FULL_TIME"),
+          line: lineVal,
+          status: statusUpper,
+          side_a_label: sideALabel,
+          side_a_odds: sideAOdds,
+          side_b_label: sideBLabel,
+          side_b_odds: sideBOdds,
+          draw_label: drawLabel,
+          draw_odds: drawOdds,
+          extra_outcomes: nextOutcomes,
+          ...vigMetrics,
+          is_suspended: Boolean(m.isSuspended),
+          seen_count: Number(existingRow?.seen_count ?? 0) + 1,
+          last_seen_at: nowIso,
+          updated_at: nowIso,
+        };
+
+        if (statusUpper === "HT") {
+          if (sideAOdds) rowPayload.ht_odds_a = sideAOdds;
+          if (sideBOdds) rowPayload.ht_odds_b = sideBOdds;
+          if (drawOdds) rowPayload.ht_odds_draw = drawOdds;
+        }
+
+        pairedMarketMap.set(groupKey, rowPayload);
+
+        // Build unified Over/Under ladder (1.5 / 2.5 / 3.5 + any 4th line) per game
+        if (isOverUnderKey(mKey) && lineVal > 0 && (selLower.startsWith("over") || selLower.startsWith("under"))) {
+          const matchLadder = ouLadderByMatch.get(String(item.id)) ?? {};
+          const lineKey = String(lineVal);
+          const slot = matchLadder[lineKey] ?? {};
+          if (selLower.startsWith("over")) slot.over = oddsNum;
+          if (selLower.startsWith("under")) slot.under = oddsNum;
+          matchLadder[lineKey] = slot;
+          ouLadderByMatch.set(String(item.id), matchLadder);
+        }
+
+        if (statusUpper === "LIVE" || statusUpper === "HT") {
+          const liveKey = `${item.id}|${mKey}|${lineVal}`;
+          const prevLive = liveGroupedMap.get(liveKey);
+          const mergedOutcomes = {
+            ...((prevLive?.outcomes as Record<string, number>) ?? {}),
+            [selRaw]: oddsNum,
+          };
+          liveGroupedMap.set(liveKey, {
             match_id: item.id,
             sport,
             market_key: mKey,
             line: lineVal,
-            outcomes: { [m.selection]: m.odds },
+            outcomes: mergedOutcomes,
             is_suspended: Boolean(m.isSuspended),
             match_clock: item.matchClock ?? null,
             home_score: item.homeScore ?? 0,
             away_score: item.awayScore ?? 0,
             captured_at: nowIso,
           });
+        }
+      }
+
+      // Store unified OU_LADDER bundle row per match so 1.5 / 2.5 / 3.5 sit together as one market
+      const ladder = ouLadderByMatch.get(String(item.id));
+      if (ladder && Object.keys(ladder).length > 0) {
+        const sortedLines = Object.keys(ladder).sort((a, b) => Number(a) - Number(b));
+        const orderedLadder: Record<string, { over?: number; under?: number }> = {};
+        for (const lk of sortedLines) orderedLadder[lk] = ladder[lk];
+
+        const l15 = orderedLadder["1.5"];
+        const l25 = orderedLadder["2.5"];
+        const l35 = orderedLadder["3.5"];
+        const anchor = l25 || l15 || l35 || orderedLadder[sortedLines[0]];
+
+        pairedMarketMap.set(`${item.id}|OU_LADDER|0`, {
+          canonical_match_id: String(item.id),
+          dafabet_market_id: `${item.id}:OU_LADDER:0`,
+          period_id: 0,
+          market_type: "OU_LADDER",
+          market_scope: "FULL_TIME",
+          line: 0,
+          status: statusUpper,
+          side_a_label: "Over Ladder",
+          side_a_odds: anchor?.over ?? null,
+          side_b_label: "Under Ladder",
+          side_b_odds: anchor?.under ?? null,
+          draw_label: null,
+          draw_odds: null,
+          extra_outcomes: orderedLadder,
+          ...computeVigAndFair(anchor?.over ?? null, anchor?.under ?? null, null),
+          is_suspended: false,
+          seen_count: 1,
+          last_seen_at: nowIso,
+          updated_at: nowIso,
+        });
+      }
+    }
+
+    // Fetch existing match_markets rows so opening_odds stay locked and closing_odds freeze on NS -> LIVE
+    const candidateMarketIds = Array.from(pairedMarketMap.values())
+      .map((r) => String(r.dafabet_market_id))
+      .slice(0, 300);
+
+    if (candidateMarketIds.length > 0) {
+      const { data: existingMarkets } = await serverSupabase
+        .from("match_markets")
+        .select(
+          "dafabet_market_id,period_id,market_scope,line,status,opening_odds_a,opening_odds_b,opening_odds_draw,closing_odds_a,closing_odds_b,closing_odds_draw,side_a_odds,side_b_odds,draw_odds,ht_odds_a,ht_odds_b,ht_odds_draw"
+        )
+        .in("dafabet_market_id", candidateMarketIds);
+
+      const existingByKey = new Map<string, any>();
+      for (const em of existingMarkets ?? []) {
+        existingByKey.set(
+          `${em.dafabet_market_id}|${em.period_id}|${em.market_scope}|${Number(em.line ?? 0)}`,
+          em
+        );
+      }
+
+      for (const row of pairedMarketMap.values()) {
+        const k = `${row.dafabet_market_id}|${row.period_id}|${row.market_scope}|${Number(row.line ?? 0)}`;
+        const prev = existingByKey.get(k);
+        const curStatus = String(row.status || "NS");
+
+        // 1. Lock opening odds on first observation
+        row.opening_odds_a = prev?.opening_odds_a ?? (curStatus === "NS" ? row.side_a_odds ?? null : null);
+        row.opening_odds_b = prev?.opening_odds_b ?? (curStatus === "NS" ? row.side_b_odds ?? null : null);
+        row.opening_odds_draw =
+          prev?.opening_odds_draw ?? (curStatus === "NS" ? row.draw_odds ?? null : null);
+
+        // 2. Freeze closing odds when match transitions out of NS into LIVE/HT/FT
+        if (curStatus === "NS") {
+          row.closing_odds_a = row.side_a_odds ?? prev?.closing_odds_a ?? null;
+          row.closing_odds_b = row.side_b_odds ?? prev?.closing_odds_b ?? null;
+          row.closing_odds_draw = row.draw_odds ?? prev?.closing_odds_draw ?? null;
+        } else {
+          row.closing_odds_a = prev?.closing_odds_a ?? prev?.side_a_odds ?? null;
+          row.closing_odds_b = prev?.closing_odds_b ?? prev?.side_b_odds ?? null;
+          row.closing_odds_draw = prev?.closing_odds_draw ?? prev?.draw_odds ?? null;
+        }
+
+        // 3. Preserve HT odds once captured
+        if (curStatus !== "HT") {
+          if (prev?.ht_odds_a != null) row.ht_odds_a = prev.ht_odds_a;
+          if (prev?.ht_odds_b != null) row.ht_odds_b = prev.ht_odds_b;
+          if (prev?.ht_odds_draw != null) row.ht_odds_draw = prev.ht_odds_draw;
         }
       }
     }
@@ -341,7 +488,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    for (const chunk of chunkArray(liveMarketTicks.slice(0, 200), 75)) {
+    for (const chunk of chunkArray(Array.from(liveGroupedMap.values()).slice(0, 200), 75)) {
       const { error } = await serverSupabase.from("live_odds_ticks").insert(chunk);
       if (error) {
         console.warn("[ingest/sync] live_odds_ticks insert warning:", error.message);
@@ -373,6 +520,79 @@ export async function POST(req: NextRequest) {
   let settledCount = 0;
   if (!upstreamUnhealthy) {
     for (const item of matches.filter((m) => m.status === "FT" || m.status === "AET" || m.status === "PEN" || m.status === "VOID")) {
+      // Grade match_markets winning_side, winning_odds, and CLV% directly on completion
+      try {
+        const hScore = Number(item.homeScore ?? 0);
+        const aScore = Number(item.awayScore ?? 0);
+        const totalGoals = hScore + aScore;
+        const { data: matchMkts } = await serverSupabase
+          .from("match_markets")
+          .select("id,market_type,line,side_a_odds,side_b_odds,draw_odds,opening_odds_a,opening_odds_b,opening_odds_draw,closing_odds_a,closing_odds_b,closing_odds_draw")
+          .eq("canonical_match_id", String(item.id));
+
+        for (const mm of matchMkts ?? []) {
+          const mType = String(mm.market_type || "").toUpperCase();
+          const lineVal = Number(mm.line ?? 0);
+          let winSide: string | null = null;
+          let winOdds: number | null = null;
+          let openOdds: number | null = null;
+          let closeOdds: number | null = null;
+
+          if (mType === "MATCH_WINNER" || mType === "HEAD_TO_HEAD_MATCH") {
+            if (hScore > aScore) {
+              winSide = "SIDE_A";
+              winOdds = Number(mm.closing_odds_a ?? mm.side_a_odds ?? 0) || null;
+              openOdds = Number(mm.opening_odds_a ?? 0) || null;
+              closeOdds = Number(mm.closing_odds_a ?? 0) || null;
+            } else if (aScore > hScore) {
+              winSide = "SIDE_B";
+              winOdds = Number(mm.closing_odds_b ?? mm.side_b_odds ?? 0) || null;
+              openOdds = Number(mm.opening_odds_b ?? 0) || null;
+              closeOdds = Number(mm.closing_odds_b ?? 0) || null;
+            } else {
+              winSide = "DRAW";
+              winOdds = Number(mm.closing_odds_draw ?? mm.draw_odds ?? 0) || null;
+              openOdds = Number(mm.opening_odds_draw ?? 0) || null;
+              closeOdds = Number(mm.closing_odds_draw ?? 0) || null;
+            }
+          } else if (isOverUnderKey(mType) && lineVal > 0) {
+            if (totalGoals > lineVal) {
+              winSide = "OVER";
+              winOdds = Number(mm.closing_odds_a ?? mm.side_a_odds ?? 0) || null;
+              openOdds = Number(mm.opening_odds_a ?? 0) || null;
+              closeOdds = Number(mm.closing_odds_a ?? 0) || null;
+            } else if (totalGoals < lineVal) {
+              winSide = "UNDER";
+              winOdds = Number(mm.closing_odds_b ?? mm.side_b_odds ?? 0) || null;
+              openOdds = Number(mm.opening_odds_b ?? 0) || null;
+              closeOdds = Number(mm.closing_odds_b ?? 0) || null;
+            } else {
+              winSide = "PUSH";
+              winOdds = 1.0;
+            }
+          }
+
+          if (winSide) {
+            const clvPct =
+              openOdds && closeOdds && closeOdds > 1
+                ? Number((((openOdds / closeOdds) - 1) * 100).toFixed(3))
+                : null;
+            await serverSupabase
+              .from("match_markets")
+              .update({
+                status: String(item.status),
+                winning_side: winSide,
+                winning_odds: winOdds,
+                clv_pct: clvPct,
+                updated_at: nowIso,
+              })
+              .eq("id", mm.id);
+          }
+        }
+      } catch (gradeErr) {
+        console.warn("[ingest/sync] match_markets grading warning:", gradeErr);
+      }
+
       try {
         const res = await settleCompletedMatch(
           {
@@ -397,7 +617,7 @@ export async function POST(req: NextRequest) {
         // Ignore if optional settlement tables are not present
       }
     }
-
+  }
 
   return NextResponse.json({
     ok: !upstreamUnhealthy,
@@ -406,7 +626,6 @@ export async function POST(req: NextRequest) {
     settledMatches: settledCount,
     upstreamUnhealthy,
   });
-}
 }
 
 export async function GET(req: any) {

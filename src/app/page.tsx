@@ -1669,7 +1669,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         supabase
           .from("match_markets")
           .select(
-            "canonical_match_id,market_type,line,status,side_a_label,side_a_odds,side_b_label,side_b_odds,draw_label,draw_odds,extra_outcomes,updated_at"
+            "canonical_match_id,market_type,line,status,side_a_label,side_a_odds,side_b_label,side_b_odds,draw_label,draw_odds,ht_odds_a,ht_odds_b,ht_odds_draw,clv_pct,winning_side,winning_odds,extra_outcomes,updated_at"
           )
           .order("updated_at", { ascending: false })
           .limit(2500),
@@ -1706,7 +1706,13 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         ];
         if (mkt?.extra_outcomes && typeof mkt.extra_outcomes === "object") {
           for (const [k, v] of Object.entries(mkt.extra_outcomes as Record<string, unknown>)) {
-            pairs.push({ label: k, odds: v });
+            if (v && typeof v === "object" && !Array.isArray(v)) {
+              const slot = v as { over?: unknown; under?: unknown };
+              if (slot.over !== undefined) pairs.push({ label: `Over ${k}`, odds: slot.over });
+              if (slot.under !== undefined) pairs.push({ label: `Under ${k}`, odds: slot.under });
+            } else {
+              pairs.push({ label: k, odds: v });
+            }
           }
         }
 
@@ -1785,6 +1791,22 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     return () => clearInterval(timer);
   }, []);
 
+  const refreshDebounceRef = useRef<number | null>(null);
+  const lastMarketFetchAtRef = useRef<number>(0);
+
+  const scheduleMarketRefresh = (minGapMs = 1800) => {
+    if (refreshDebounceRef.current !== null) {
+      window.clearTimeout(refreshDebounceRef.current);
+    }
+    const elapsed = Date.now() - lastMarketFetchAtRef.current;
+    const delay = Math.max(350, minGapMs - Math.max(0, elapsed));
+    refreshDebounceRef.current = window.setTimeout(() => {
+      refreshDebounceRef.current = null;
+      lastMarketFetchAtRef.current = Date.now();
+      void fetchMarketData();
+    }, delay);
+  };
+
   useEffect(() => {
     if (!userId || !autoSync) return;
     const sb = getSupabaseBrowserClient();
@@ -1795,19 +1817,22 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         "postgres_changes",
         { event: "*", schema: "public", table: "live_totals_ticks" },
         () => {
-          void fetchMarketData();
+          scheduleMarketRefresh(2000);
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "live_predictions" },
         () => {
-          void fetchMarketData();
+          scheduleMarketRefresh(2000);
         }
       )
       .subscribe();
 
     return () => {
+      if (refreshDebounceRef.current !== null) {
+        window.clearTimeout(refreshDebounceRef.current);
+      }
       void sb.removeChannel(channel);
     };
   }, [userId, autoSync]);
