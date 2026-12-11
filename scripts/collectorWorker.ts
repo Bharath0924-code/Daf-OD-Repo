@@ -6,6 +6,7 @@ import { chromium, type Response } from "playwright";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { normalizeDafabetMarket } from "../src/lib/dafabetMarketNormalizer";
 
 const LOCK_PATH = path.join(os.tmpdir(), "ovrline_playveer_collector.lock");
 
@@ -340,11 +341,10 @@ function extractMatchesFromAnyJson(
         for (const m of rawMarkets) {
           if (!m || typeof m !== "object") continue;
           const mObj = m as Record<string, unknown>;
-          const mKey = normalizeMarketKey(
-            String(mObj.description ?? mObj.marketName ?? mObj.name ?? mObj.marketType ?? "MATCH_WINNER"),
-            resolvedSport
-          );
-          if (!ALLOWED_MARKETS_BY_SPORT[resolvedSport]?.has(mKey)) continue;
+          const rawMktHeader = String(mObj.description ?? mObj.marketName ?? mObj.name ?? mObj.marketType ?? "");
+          const normMkt = normalizeDafabetMarket(rawMktHeader, resolvedSport);
+          if (!normMkt.allowed) continue;
+          const mKey = normMkt.marketKey;
           const marketLine =
             mObj.handicap !== undefined && mObj.handicap !== null
               ? Number(mObj.handicap)

@@ -1,3 +1,4 @@
+import { DAFABET_SPORT_MARKETS, type DafabetSportKey } from "@/lib/dafabetMarketNormalizer";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFeedModel } from "@/lib/liveFeedModel";
 import { buildInPlayPredictions, type InPlayPrediction, type InPlaySignal } from "@/lib/inPlayModel";
@@ -384,18 +385,73 @@ function ExpandableGameRow({
         </div>
       </div>
 
-      {/* Expandable Markets Drawer inside this Game */}
+      {/* Expandable Sport-Native Dafabet Markets Drawer */}
       {expanded && (
         <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/95 p-2.5 flex-1 flex flex-col justify-between gap-2">
           {(() => {
-            const mwMarkets = game.markets.filter((m) => !/btts|both teams/i.test(formatMarketOptionTitle(m)));
-            const bttsMarkets = game.markets.filter((m) => /btts|both teams/i.test(formatMarketOptionTitle(m)));
-            const mwKey = `${game.gameId}:mw`;
-            const bttsKey = `${game.gameId}:btts`;
-            const isMwOpen = openReasonsId !== `collapsed:${mwKey}`;
-            const isBttsOpen = openReasonsId === `expanded:${bttsKey}`;
-            const toggleMw = () => setOpenReasonsId(isMwOpen ? `collapsed:${mwKey}` : null);
-            const toggleBtts = () => setOpenReasonsId(isBttsOpen ? null : `expanded:${bttsKey}`);
+            const spKey = (String(game.sport || "FOOTBALL").toUpperCase() as DafabetSportKey);
+            const configuredSpec = DAFABET_SPORT_MARKETS[spKey] || DAFABET_SPORT_MARKETS.ALL;
+
+            const classifySection = (m: InPlayPrediction): { id: string; title: string } => {
+              const title = formatMarketOptionTitle(m);
+              const lower = title.toLowerCase();
+              const rec = m as unknown as Record<string, unknown>;
+              const mKey = String(rec.marketType ?? rec.market_type ?? "").toUpperCase();
+
+              for (const spec of configuredSpec) {
+                if (mKey === spec.id) return { id: spec.id, title: spec.label };
+              }
+
+              if (/both teams|btts/.test(lower) || mKey.includes("BTTS")) {
+                return { id: "BTTS", title: "Both Teams To Score - Regular Time" };
+              }
+              if (/double chance/.test(lower) || mKey.includes("DOUBLE_CHANCE")) {
+                return { id: "DOUBLE_CHANCE", title: "Double Chance - Regular Time" };
+              }
+              if (/first half|1st half|1h/.test(lower) || mKey.includes("FIRST_HALF") || mKey.includes("1H")) {
+                return {
+                  id: "FIRST_HALF",
+                  title: spKey === "BASKETBALL" ? "Head To Head - 1st Half" : "Win/Draw/Win - First Half",
+                };
+              }
+              if (/1st game|first game/.test(lower) || mKey.includes("1ST_GAME") || mKey.includes("FIRST_GAME")) {
+                return {
+                  id: "FIRST_GAME",
+                  title: spKey === "TABLE_TENNIS" ? "Game Extra Points - 1st Game" : "Head To Head - 1st Game",
+                };
+              }
+              if (/exact.*sets/.test(lower) || mKey.includes("EXACT_SETS")) {
+                return { id: "EXACT_SETS", title: "Exact number of sets - Match" };
+              }
+              if (/correct score/.test(lower) || mKey.includes("CORRECT_SCORE")) {
+                return { id: "CORRECT_SCORE", title: "Correct Score - Match" };
+              }
+              if (/1st inn|first inn/.test(lower) || mKey.includes("1ST_INN")) {
+                return { id: "CR_1ST_INN", title: "First Innings Total Runs - 1st Innings" };
+              }
+              if (/over|under|o\/u/.test(lower) || mKey.includes("OU_") || mKey.includes("TOTAL")) {
+                const ouSpec = configuredSpec.find((s) => s.kind === "OU");
+                return { id: ouSpec?.id || "OU_MARKET", title: ouSpec?.label || "Over/Under - Match" };
+              }
+              const primarySpec = configuredSpec[0];
+              return {
+                id: primarySpec?.id || "PRIMARY_H2H",
+                title: primarySpec?.label || (spKey === "FOOTBALL" ? "Win/Draw/Win - Regular Time" : "Head To Head - Match"),
+              };
+            };
+
+            const sectionMap = new Map<string, { id: string; title: string; items: typeof game.markets }>();
+            for (const spec of configuredSpec) {
+              sectionMap.set(spec.id, { id: spec.id, title: spec.label, items: [] });
+            }
+            for (const m of game.markets) {
+              const sec = classifySection(m);
+              const bucket = sectionMap.get(sec.id) ?? { id: sec.id, title: sec.title, items: [] };
+              bucket.items.push(m);
+              sectionMap.set(sec.id, bucket);
+            }
+
+            const activeSections = Array.from(sectionMap.values()).filter((s, idx) => s.items.length > 0 || idx === 0);
 
             const groupByRunner = (list: typeof game.markets) => {
               const map = new Map<string, typeof game.markets>();
@@ -406,7 +462,9 @@ function ExpandableGameRow({
                 const lower = opt.toLowerCase();
                 const isGeneric =
                   !opt ||
+                  lower === "live" ||
                   lower === "match winner" ||
+                  lower === "head to head - match" ||
                   lower === "winner" ||
                   lower === "1x2" ||
                   lower === "moneyline";
@@ -430,14 +488,15 @@ function ExpandableGameRow({
             };
 
             const renderSelectionRows = (list: typeof game.markets, prefix: string) => {
-              const groups = groupByRunner(list);
-              if (groups.length === 0) {
+              const validList = list.filter((x) => Number(x.odds || 0) > 1.01);
+              if (validList.length === 0) {
                 return (
-                  <div className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    No live selections available for this market yet.
+                  <div className="px-3 py-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    Live Score Active ? Waiting for active Dafabet odds tick
                   </div>
                 );
               }
+              const groups = groupByRunner(validList);
               return groups.map(([runnerName, items], gIdx) => {
                 const m = items[0];
                 const mAge = ageLabel(m.ageSec);
@@ -447,9 +506,9 @@ function ExpandableGameRow({
                 return (
                   <div key={rowKey} className="px-3 py-2">
                     <div className="flex items-center justify-between gap-2 min-w-0">
-                      <div className="flex items-center gap-2 w-[135px] sm:w-[155px] shrink-0 min-w-0">
+                      <div className="flex items-center gap-2 w-[140px] sm:w-[165px] shrink-0 min-w-0">
                         <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 text-[10px] shrink-0">
-                          ◉
+                          ?
                         </span>
                         <span
                           className="font-sans text-[13px] font-semibold text-slate-900 dark:text-slate-100 truncate"
@@ -464,8 +523,8 @@ function ExpandableGameRow({
                           const oddsVal = Number(item.odds || 0);
                           const prevVal = oIdx > 0 ? Number(items[oIdx - 1].odds || 0) : oddsVal;
                           const arrow =
-                            oIdx > 0 && oddsVal < prevVal ? " ▼" : oIdx > 0 && oddsVal > prevVal ? " ▲" : "";
-                          const winPct = oddsVal > 1 ? Math.round((100 / oddsVal) * 0.95) : 0;
+                            oIdx > 0 && oddsVal < prevVal ? " ?" : oIdx > 0 && oddsVal > prevVal ? " ?" : "";
+                          const winPct = item.probPct ? Math.round(item.probPct) : oddsVal > 1 ? Math.round((100 / oddsVal) * 0.95) : 0;
                           const tier = getEdgeTier(item);
                           const edge = Number(item.edgePts ?? 0);
                           const isLocked = item.signal === "STALE" || item.signal === "AVOID";
@@ -479,7 +538,7 @@ function ExpandableGameRow({
                           return (
                             <div
                               key={`${item.id}-${oIdx}`}
-                              className={`min-w-[64px] px-2 py-1 rounded-md border text-center leading-tight ${
+                              className={`min-w-[68px] px-2 py-1 rounded-md border text-center leading-tight ${
                                 isGreen
                                   ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
                                   : "bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
@@ -527,56 +586,44 @@ function ExpandableGameRow({
             };
 
             return (
-              <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden flex-1 flex flex-col justify-between">
-                <div>
-                  <button
-                    type="button"
-                    onClick={toggleMw}
-                    aria-expanded={isMwOpen}
-                    className="w-full flex items-center justify-between px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
-                  >
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
-                      MATCH WINNER
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">
-                        {isMwOpen ? "▾" : "▸"}
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      {mwMarkets.length} {mwMarkets.length === 1 ? "selection" : "selections"}
-                    </span>
-                  </button>
-
-                  {isMwOpen && (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      {renderSelectionRows(mwMarkets, "mw")}
+              <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden flex-1 flex flex-col divide-y divide-slate-200/80 dark:divide-slate-800">
+                {activeSections.map((sec, sIdx) => {
+                  const secKey = `${game.gameId}:${sec.id}`;
+                  const isSecOpen =
+                    sIdx === 0 ? openReasonsId !== `collapsed:${secKey}` : openReasonsId === `expanded:${secKey}` || sec.items.length > 0;
+                  const toggleSec = () => {
+                    if (sIdx === 0) {
+                      setOpenReasonsId(isSecOpen ? `collapsed:${secKey}` : null);
+                    } else {
+                      setOpenReasonsId(isSecOpen ? null : `expanded:${secKey}`);
+                    }
+                  };
+                  return (
+                    <div key={sec.id}>
+                      <button
+                        type="button"
+                        onClick={toggleSec}
+                        aria-expanded={isSecOpen}
+                        className="w-full flex items-center justify-between px-3 py-1.5 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
+                          {sec.title}
+                          <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">
+                            {isSecOpen ? "?" : "?"}
+                          </span>
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          {sec.items.length} {sec.items.length === 1 ? "selection" : "selections"}
+                        </span>
+                      </button>
+                      {isSecOpen && (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                          {renderSelectionRows(sec.items, sec.id)}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-
-                <div className={isMwOpen ? "border-t border-slate-200/80 dark:border-slate-800" : ""}>
-                  <button
-                    type="button"
-                    onClick={toggleBtts}
-                    aria-expanded={isBttsOpen}
-                    className="w-full flex items-center justify-between px-3 py-1.5 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
-                  >
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-indigo-600 dark:text-indigo-400">
-                      BTTS
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-indigo-300 dark:border-indigo-700 text-[9px] leading-none">
-                        {isBttsOpen ? "▾" : "▸"}
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      {bttsMarkets.length} {bttsMarkets.length === 1 ? "selection" : "selections"}
-                    </span>
-                  </button>
-
-                  {isBttsOpen && (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-slate-100 dark:border-slate-800/80">
-                      {renderSelectionRows(bttsMarkets, "btts")}
-                    </div>
-                  )}
-                </div>
+                  );
+                })}
               </div>
             );
           })()}
@@ -727,11 +774,18 @@ export function InPlayBoard({
     const c: Record<string, number> = {};
     for (const req of REQUIRED_SPORTS) c[req.id] = 0;
     const gamesBySport = new Map<string, Set<string>>();
+    const normGameKey = (p: InPlayPrediction) => {
+      const parsed = parseMatchDisplay(p.home, p.away, p.league, p.gameId);
+      const h = parsed.homeTeam.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const a = parsed.awayTeam.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      if (h && a) return [h, a].sort().join("__");
+      return String(p.gameId || h || a);
+    };
     for (const p of liveOnlyItems) {
       const sp = String(p.sport || "").toUpperCase();
       if (!REQUIRED_SPORT_SET.has(sp)) continue;
       const set = gamesBySport.get(sp) ?? new Set<string>();
-      set.add(String(p.gameId || `${p.home}__${p.away}`));
+      set.add(normGameKey(p));
       gamesBySport.set(sp, set);
     }
     let totalGames = 0;
@@ -791,7 +845,10 @@ export function InPlayBoard({
 
     const byGame = new Map<string, InPlayPrediction[]>();
     for (const item of filtered) {
-      const key = String(item.gameId || `${item.home}__${item.away}`);
+      const parsed = parseMatchDisplay(item.home, item.away, item.league, item.gameId);
+      const h = parsed.homeTeam.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const a = parsed.awayTeam.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const key = h && a ? `${item.sport}|${[h, a].sort().join("__")}` : String(item.gameId || `${item.home}__${item.away}`);
       const list = byGame.get(key) ?? [];
       list.push(item);
       byGame.set(key, list);

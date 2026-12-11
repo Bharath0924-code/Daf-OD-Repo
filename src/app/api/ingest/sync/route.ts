@@ -4,7 +4,8 @@ import { computeNoVigProb } from "@/lib/predictionEngine";
 import { archiveSettledMatchOdds, settleCompletedMatch } from "@/lib/settlementEngine";
 import { serverSupabase } from "@/lib/sharedFeedStore";
 
-const isOverUnderKey = (k: string) => k === "TOTALS" || k.startsWith("OU_") || k === "TOTAL_POINTS" || k === "TOTAL_GAMES" || k === "1ST_INN_TOTAL_RUNS";
+import { ALL_OVER_UNDER_MARKET_KEYS } from "@/lib/dafabetMarketNormalizer";
+const isOverUnderKey = (k: string) => ALL_OVER_UNDER_MARKET_KEYS.has(k) || k.startsWith("OU_");
 
 
 
@@ -192,15 +193,7 @@ export async function POST(req: NextRequest) {
       await new Promise((r) => setTimeout(r, 250));
     }
   }
-  const FULL_MATCH_TOTAL_KEYS = new Set([
-    "TOTALS",
-    "OU_1.5",
-    "OU_2.5",
-    "OU_3.5",
-    "TOTAL_POINTS",
-    "TOTAL_GAMES",
-    "1ST_INN_TOTAL_RUNS",
-  ]);
+  const FULL_MATCH_TOTAL_KEYS = ALL_OVER_UNDER_MARKET_KEYS;
 
   if (!upstreamUnhealthy) {
     const prematchMap = new Map<string, Record<string, unknown>>();
@@ -431,11 +424,16 @@ export async function POST(req: NextRequest) {
       .map((r) => String(r.dafabet_market_id))
       .slice(0, 300);
 
+    const matchMetaById = new Map<string, IngestMatchPayload>();
+    for (const item of matches) {
+      matchMetaById.set(String(item.id), item);
+    }
+
     if (candidateMarketIds.length > 0) {
       const { data: existingMarkets } = await serverSupabase
         .from("match_markets")
         .select(
-          "dafabet_market_id,period_id,market_scope,line,status,opening_odds_a,opening_odds_b,opening_odds_draw,closing_odds_a,closing_odds_b,closing_odds_draw,side_a_odds,side_b_odds,draw_odds,ht_odds_a,ht_odds_b,ht_odds_draw"
+          "dafabet_market_id,period_id,market_scope,line,status,is_suspended,opening_odds_a,opening_odds_b,opening_odds_draw,closing_odds_a,closing_odds_b,closing_odds_draw,side_a_odds,side_b_odds,draw_odds,ht_odds_a,ht_odds_b,ht_odds_draw,extra_outcomes"
         )
         .in("dafabet_market_id", candidateMarketIds);
 
@@ -447,10 +445,44 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // Query recent settled rows for empirical Historical Odds Win % matching
+      const activeMarketTypes = Array.from(new Set(Array.from(pairedMarketMap.values()).map((r) => String(r.market_type))));
+      const { data: settledHistory } = await serverSupabase
+        .from("match_markets")
+        .select("market_type,winning_side,closing_odds_a,closing_odds_b,side_a_odds,side_b_odds")
+        .in("market_type", activeMarketTypes)
+        .not("winning_side", "is", null)
+        .limit(2000);
+
+      const calcEmpiricalWinPct = (mType: string, oddsA: number | null) => {
+        if (!oddsA || oddsA <= 1.01 || !settledHistory || settledHistory.length === 0) return null;
+        const bandLow = oddsA - 0.12;
+        const bandHigh = oddsA + 0.12;
+        let wins = 0;
+        let total = 0;
+        for (const sh of settledHistory) {
+          if (String(sh.market_type) !== mType) continue;
+          const refOdds = Number(sh.closing_odds_a ?? sh.side_a_odds ?? 0);
+          if (refOdds >= bandLow && refOdds <= bandHigh) {
+            total += 1;
+            if (sh.winning_side === "SIDE_A" || sh.winning_side === "OVER") wins += 1;
+          }
+        }
+        if (total === 0) return null;
+        return {
+          win_pct: Number(((wins / total) * 100).toFixed(1)),
+          wins,
+          total,
+          band: `${bandLow.toFixed(2)}-${bandHigh.toFixed(2)}`,
+        };
+      };
+
       for (const row of pairedMarketMap.values()) {
         const k = `${row.dafabet_market_id}|${row.period_id}|${row.market_scope}|${Number(row.line ?? 0)}`;
         const prev = existingByKey.get(k);
         const curStatus = String(row.status || "NS");
+        const mInfo = matchMetaById.get(String(row.canonical_match_id));
+        const isCricket = String(mInfo?.sport || "").toLowerCase().includes("cricket");
 
         // 1. Lock opening odds on first observation
         row.opening_odds_a = prev?.opening_odds_a ?? (curStatus === "NS" ? row.side_a_odds ?? null : null);
@@ -475,6 +507,89 @@ export async function POST(req: NextRequest) {
           if (prev?.ht_odds_b != null) row.ht_odds_b = prev.ht_odds_b;
           if (prev?.ht_odds_draw != null) row.ht_odds_draw = prev.ht_odds_draw;
         }
+
+        const extraObj: Record<string, any> = {
+          ...((prev?.extra_outcomes as Record<string, any>) ?? {}),
+          ...((row.extra_outcomes as Record<string, any>) ?? {}),
+        };
+
+        // 4. Cricket single-record phase lifecycle: Pre-Match -> After-Toss -> After-1st-Innings
+        if (isCricket) {
+          const prevLife = (extraObj._cricket_lifecycle as Record<string, any>) ?? {};
+          const clockLower = String(mInfo?.matchClock || "").toLowerCase();
+          const wasSuspended = Boolean(prev?.is_suspended);
+          const nowActive = !Boolean(row.is_suspended) && Number(row.side_a_odds ?? 0) > 1.01;
+
+          const prematchSnap =
+            prevLife.prematch ??
+            (curStatus === "NS" && nowActive
+              ? {
+                  side_a: row.side_a_odds,
+                  side_b: row.side_b_odds,
+                  captured_at: nowIso,
+                }
+              : null);
+
+          if (curStatus === "NS" && nowActive && !prevLife.after_toss && prematchSnap) {
+            prematchSnap.side_a = row.side_a_odds;
+            prematchSnap.side_b = row.side_b_odds;
+            prematchSnap.captured_at = nowIso;
+          }
+
+          const tossTrigger =
+            nowActive &&
+            !prevLife.after_toss &&
+            ((wasSuspended && (curStatus === "NS" || curStatus === "LIVE")) ||
+              /toss|opt|bat|bowl|0\.[0-5]/.test(clockLower) ||
+              (prev?.status === "NS" && curStatus === "LIVE"));
+
+          const afterTossSnap = prevLife.after_toss
+            ? prevLife.after_toss
+            : tossTrigger
+            ? {
+                side_a: row.side_a_odds,
+                side_b: row.side_b_odds,
+                shift_a_pct:
+                  prematchSnap?.side_a && row.side_a_odds
+                    ? Number((((Number(row.side_a_odds) - Number(prematchSnap.side_a)) / Number(prematchSnap.side_a)) * 100).toFixed(2))
+                    : 0,
+                captured_at: nowIso,
+              }
+            : null;
+
+          const inn1BreakTrigger =
+            nowActive &&
+            !prevLife.after_1st_inn &&
+            (curStatus === "HT" ||
+              /innings\s*break|2nd\s*inn|target|need\s+\d+/.test(clockLower) ||
+              (wasSuspended && Number(mInfo?.homeScore ?? 0) + Number(mInfo?.awayScore ?? 0) >= 40));
+
+          const after1stInnSnap = prevLife.after_1st_inn
+            ? prevLife.after_1st_inn
+            : inn1BreakTrigger
+            ? {
+                side_a: row.side_a_odds,
+                side_b: row.side_b_odds,
+                inn1_score: `${mInfo?.homeScore ?? 0}-${mInfo?.awayScore ?? 0}`,
+                captured_at: nowIso,
+              }
+            : null;
+
+          extraObj._cricket_lifecycle = {
+            phase: after1stInnSnap ? "AFTER_1ST_INN" : afterTossSnap ? "AFTER_TOSS" : "PREMATCH",
+            prematch: prematchSnap,
+            after_toss: afterTossSnap,
+            after_1st_inn: after1stInnSnap,
+          };
+        }
+
+        // 5. Attach empirical Historical Odds Win % from settled DB matches
+        const empStats = calcEmpiricalWinPct(String(row.market_type), Number(row.side_a_odds ?? 0) || null);
+        if (empStats) {
+          extraObj._historical_win_pct = empStats;
+        }
+
+        row.extra_outcomes = extraObj;
       }
     }
 
@@ -538,7 +653,14 @@ export async function POST(req: NextRequest) {
           let openOdds: number | null = null;
           let closeOdds: number | null = null;
 
-          if (mType === "MATCH_WINNER" || mType === "HEAD_TO_HEAD_MATCH") {
+          if (
+            mType === "MATCH_WINNER" ||
+            mType === "HEAD_TO_HEAD_MATCH" ||
+            mType.endsWith("_H2H_MATCH") ||
+            mType.endsWith("_H2H_REGULAR") ||
+            mType.endsWith("_WDW_REGULAR") ||
+            mType === "1X2"
+          ) {
             if (hScore > aScore) {
               winSide = "SIDE_A";
               winOdds = Number(mm.closing_odds_a ?? mm.side_a_odds ?? 0) || null;
