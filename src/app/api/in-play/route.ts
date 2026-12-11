@@ -11,7 +11,15 @@ function getServerSupabase(): SupabaseClient<any> | null {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+let _inPlayCache: { ts: number; body: unknown } | null = null;
+const IN_PLAY_TTL_MS = 10_000;
+
 export async function GET() {
+  if (_inPlayCache && Date.now() - _inPlayCache.ts < IN_PLAY_TTL_MS) {
+    return NextResponse.json(_inPlayCache.body, {
+      headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20" },
+    });
+  }
   try {
     const supabase = getServerSupabase();
     if (!supabase) {
@@ -44,11 +52,16 @@ export async function GET() {
       if (Array.isArray(fallbackTicks)) ticks = fallbackTicks;
     }
 
-    return NextResponse.json({
+    const payload = {
       ok: true,
       matches: liveRows ?? [],
       ticks,
-    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    };
+    _inPlayCache = { ts: Date.now(), body: payload };
+
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20" },
+    });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Unknown error" },

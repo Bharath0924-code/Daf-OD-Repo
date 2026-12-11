@@ -237,7 +237,17 @@ async function fetchSupabaseLiveMatches(): Promise<LiveScoreItem[]> {
   }
 }
 
+let _liveScoresCache: { ts: number; body: unknown } | null = null;
+const LIVE_SCORES_TTL_MS = 15_000;
+
 export async function GET() {
+  if (_liveScoresCache && Date.now() - _liveScoresCache.ts < LIVE_SCORES_TTL_MS) {
+    return NextResponse.json(_liveScoresCache.body, {
+      status: 200,
+      headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+    });
+  }
+
   const [sofaScores, espnScores, sbScores] = await Promise.all([
     fetchSofascoreScores(),
     fetchEspnScores(),
@@ -255,16 +265,19 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json(
-    {
-      scores: merged,
-      counts: {
-        sofascore: sofaScores.length,
-        espn: espnScores.length,
-        supabase: sbScores.length,
-        total: merged.length,
-      },
+  const payload = {
+    scores: merged,
+    counts: {
+      sofascore: sofaScores.length,
+      espn: espnScores.length,
+      supabase: sbScores.length,
+      total: merged.length,
     },
-    { status: 200 }
-  );
+  };
+  _liveScoresCache = { ts: Date.now(), body: payload };
+
+  return NextResponse.json(payload, {
+    status: 200,
+    headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+  });
 }

@@ -1917,13 +1917,13 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     const q = searchQuery.trim().toLowerCase();
     return liveScores.filter((s) => {
       if (!s.isLive) return false;
-      if (inPlaySport !== "ALL" && detectSport((s as { sport?: string }).sport, s.leagueName) !== selectedSport) {
+      if (inPlaySport !== "ALL" && detectSport((s as { sport?: string }).sport, s.leagueName) !== inPlaySport) {
         return false;
       }
       if (!q) return true;
       return `${s.homeTeam} ${s.awayTeam} ${s.leagueName}`.toLowerCase().includes(q);
     });
-  }, [liveScores, searchQuery, selectedSport]);
+  }, [liveScores, searchQuery, inPlaySport]);
 
   const liveFeatures = useMemo<LiveLineFeature[]>(() => {
     return buildLiveLineFeatures(liveTicks);
@@ -1999,7 +1999,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         `${line.league || ""} ${line.home_team || ""} ${line.away_team || ""}`
       );
       const lineMarketType = (line as { market_type?: string }).market_type;
-      if (inPlaySport !== "ALL" && lineSport !== selectedSport) {
+      if (inPlaySport !== "ALL" && lineSport !== inPlaySport) {
         return false;
       }
       if (!matchesSelectedMarket(selectedMarket, lineMarketType, line.outcome_name, line.point)) {
@@ -2119,7 +2119,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         (line as { sport?: string }).sport,
         liveMatch?.leagueName || line.league
       );
-      if (inPlaySport !== "ALL" && lineSport !== selectedSport) {
+      if (inPlaySport !== "ALL" && lineSport !== inPlaySport) {
         continue;
       }
       if ((activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && !line.is_live_window && !liveMatch?.isLive) {
@@ -2464,7 +2464,7 @@ const latestTickMs = useMemo(() => {
             .filter(Boolean)
             .join(" | ")
         );
-        if (inPlaySport !== "ALL" && itemSport !== selectedSport) {
+        if (inPlaySport !== "ALL" && itemSport !== inPlaySport) {
           return false;
         }
         if (
@@ -2509,7 +2509,7 @@ const latestTickMs = useMemo(() => {
         if (Math.abs(winDiff) >= 0.1) return winDiff;
         return (Number(b.lf.edge_pct) || 0) - (Number(a.lf.edge_pct) || 0);
       });
-  }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide, selectedSport]);
+  }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide, inPlaySport]);
 
   const sharedSportMarketsStrip = (
     <div className="flex items-center justify-between gap-2.5 flex-wrap py-0.5 px-0 bg-transparent font-sans">
