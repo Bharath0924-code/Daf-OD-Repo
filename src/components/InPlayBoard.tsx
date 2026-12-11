@@ -454,31 +454,42 @@ function ExpandableGameRow({
               }
 
               if (/both teams|btts/.test(lower) || mKey.includes("BTTS")) {
-                return { id: "BTTS", title: "Both Teams To Score - Regular Time" };
+                const bttsSpec = configuredSpec.find((s) => s.id.includes("BTTS"));
+                return bttsSpec ? { id: bttsSpec.id, title: bttsSpec.label } : null;
               }
               if (/double chance/.test(lower) || mKey.includes("DOUBLE_CHANCE")) {
-                return { id: "DOUBLE_CHANCE", title: "Double Chance - Regular Time" };
+                const dcSpec = configuredSpec.find((s) => s.id.includes("DOUBLE_CHANCE"));
+                return dcSpec ? { id: dcSpec.id, title: dcSpec.label } : null;
+              }
+              if (/1st set|first set/.test(lower) || mKey.includes("1ST_SET")) {
+                const isOuSet = /\bover\b|\bunder\b|games/.test(lower) || mKey.includes("OU_");
+                const setSpec = configuredSpec.find((s) =>
+                  isOuSet ? s.id === "TN_OU_GAMES_1ST_SET" : s.id === "TN_H2H_1ST_SET"
+                );
+                return setSpec ? { id: setSpec.id, title: setSpec.label } : null;
               }
               if (/first half|1st half|1h/.test(lower) || mKey.includes("FIRST_HALF") || mKey.includes("1H")) {
-                return {
-                  id: "FIRST_HALF",
-                  title: spKey === "BASKETBALL" ? "Head To Head - 1st Half" : "Win/Draw/Win - First Half",
-                };
+                const isOuHalf = /\bover\b|\bunder\b|o\/u/.test(lower) || mKey.includes("OU_");
+                const halfSpec = configuredSpec.find((s) =>
+                  s.id.includes("FIRST_HALF") && (isOuHalf ? s.kind === "OU" : s.kind !== "OU")
+                );
+                return halfSpec ? { id: halfSpec.id, title: halfSpec.label } : null;
               }
               if (/1st game|first game/.test(lower) || mKey.includes("1ST_GAME") || mKey.includes("FIRST_GAME")) {
-                return {
-                  id: "FIRST_GAME",
-                  title: spKey === "TABLE_TENNIS" ? "Game Extra Points - 1st Game" : "Head To Head - 1st Game",
-                };
+                const gameSpec = configuredSpec.find((s) => s.id.includes("FIRST_GAME") || s.id.includes("1ST_GAME"));
+                return gameSpec ? { id: gameSpec.id, title: gameSpec.label } : null;
               }
               if (/exact.*sets/.test(lower) || mKey.includes("EXACT_SETS")) {
-                return { id: "EXACT_SETS", title: "Exact number of sets - Match" };
+                const setsSpec = configuredSpec.find((s) => s.id.includes("EXACT_SETS"));
+                return setsSpec ? { id: setsSpec.id, title: setsSpec.label } : null;
               }
               if (/correct score/.test(lower) || mKey.includes("CORRECT_SCORE")) {
-                return { id: "CORRECT_SCORE", title: "Correct Score - Match" };
+                const csSpec = configuredSpec.find((s) => s.id.includes("CORRECT_SCORE"));
+                return csSpec ? { id: csSpec.id, title: csSpec.label } : null;
               }
               if (/1st inn|first inn/.test(lower) || mKey.includes("1ST_INN")) {
-                return { id: "CR_1ST_INN", title: "First Innings Total Runs - 1st Innings" };
+                const innSpec = configuredSpec.find((s) => s.id.includes("1ST_INN"));
+                return innSpec ? { id: innSpec.id, title: innSpec.label } : null;
               }
               if (/\bover\b|\bunder\b|o\/u|\?/.test(lower) || mKey.includes("OU_") || mKey.includes("TOTAL")) {
                 const ouSpec = configuredSpec.find((s) => s.kind === "OU");

@@ -37,13 +37,13 @@ export async function GET(req: NextRequest) {
       )
       .gte("updated_at", cutoffIso)
       .order("updated_at", { ascending: false })
-      .limit(3000),
+      .limit(1500),
     serverSupabase
       .from("match_markets")
       .select("*")
       .gte("updated_at", cutoffIso)
       .order("updated_at", { ascending: false })
-      .limit(5000),
+      .limit(2500),
     serverSupabase
       .from("live_predictions")
       .select("*")

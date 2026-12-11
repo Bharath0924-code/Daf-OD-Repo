@@ -1603,6 +1603,13 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     fetchingMarketRef.current = true;
     setLoadingData(true);
     try {
+      const terminalFeedPromise: Promise<{ matches?: any[]; markets?: any[] }> = fetch(
+        "/api/terminal-feed?view=all&sport=ALL",
+        { cache: "no-store" }
+      )
+        .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
+        .catch(() => ({ matches: [], markets: [] }));
+
       const [
         tickRows,
         resultRows,
@@ -1663,14 +1670,8 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               .range(from, to),
           { pageSize: 1000, maxRows: 2000 }
         ),
-        fetch("/api/terminal-feed?view=all&sport=ALL", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
-          .then((d) => ({ data: Array.isArray(d?.matches) ? d.matches : [] }))
-          .catch(() => ({ data: [] })),
-        fetch("/api/terminal-feed?view=all&sport=ALL", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
-          .then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] }))
-          .catch(() => ({ data: [] })),
+        terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.matches) ? d.matches : [] })),
+        terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] })),
       ]);
 
       const normSlug = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -1795,7 +1796,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               odds: oddsVal,
               fetched_at: fetchedAt,
             } as LiveRawTick);
-          } else {
+          } else if (isOuMkt || isPrimaryH2h) {
             marketPrematchTicks.push({
               match_id: canonId,
               sport: sportVal,
