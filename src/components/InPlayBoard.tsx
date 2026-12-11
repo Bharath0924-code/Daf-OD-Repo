@@ -1,4 +1,5 @@
 import { DAFABET_SPORT_MARKETS, type DafabetSportKey, type MatchMarketInsight } from "@/lib/dafabetMarketNormalizer";
+import { isSrlMatch } from "@/lib/srlFilter";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFeedModel } from "@/lib/liveFeedModel";
 import { buildInPlayPredictions, type InPlayPrediction, type InPlaySignal } from "@/lib/inPlayModel";
@@ -728,7 +729,12 @@ export function InPlayBoard({
   const all = useMemo(() => {
     const base = buildInPlayPredictions(model.games)
       .map((p) => ({ ...p, sport: normalizeBoardSport(p.sport) }))
-      .filter((p) => REQUIRED_SPORT_SET.has(p.sport));
+      .filter(
+        (p) =>
+          REQUIRED_SPORT_SET.has(p.sport) &&
+          Number(p.odds || 0) > 1.01 &&
+          !isSrlMatch({ sport: p.sport, league: p.league, homeTeam: p.home, awayTeam: p.away })
+      );
     const normPair = (h: string, a: string) =>
       `${cleanDisplayText(h).toLowerCase()}|${cleanDisplayText(a).toLowerCase()}`;
     const seenKeys = new Set(
@@ -742,6 +748,8 @@ export function InPlayBoard({
       const gid = String(g.matchId || g.id);
       if (!gid) continue;
       const hasValidOdds = Number.isFinite(g.odds) && g.odds > 1.01;
+      if (!hasValidOdds) continue;
+      if (isSrlMatch({ sport: sp, league: g.league, homeTeam: g.homeTeam, awayTeam: g.awayTeam })) continue;
 
       const rawLabel = cleanDisplayText(g.marketTag || g.lineKey);
       const sideFromLabel: "Over" | "Under" = /under/i.test(rawLabel) ? "Under" : "Over";

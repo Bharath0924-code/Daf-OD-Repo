@@ -1,4 +1,4 @@
-const SRL_REGEX = /(?:^|[^a-z0-9])srl(?:[^a-z0-9]|$)|simulated\s+reality\s+league/i;
+const SRL_REGEX = /(?:^|[^a-z0-9])srl(?:[^a-z0-9]|$)|simulated|simulation\s+reality\s+league/i;
 
 export function isSrlMatch(match: unknown): boolean {
   if (!match || typeof match !== "object") return false;

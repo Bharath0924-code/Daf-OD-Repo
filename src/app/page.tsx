@@ -1665,8 +1665,8 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         ),
         supabase
           .from("matches")
-          .select("id,canonical_match_id,sport,league,home_team,away_team,commence_time,status")
-          .order("commence_time", { ascending: false })
+          .select("id,sport,league,home_team,away_team,kickoff_at,status,updated_at")
+          .order("updated_at", { ascending: false })
           .limit(4000),
         supabase
           .from("match_markets")
@@ -1675,10 +1675,17 @@ function getAvailableMarketsForSport(sport: SportFilter) {
           .limit(5000),
       ]);
 
+      const normSlug = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
       const matchByKey = new Map<string, any>();
       for (const m of (matchRowsRes as any)?.data ?? []) {
-        if (m?.canonical_match_id) matchByKey.set(String(m.canonical_match_id), m);
+        if (!m || isSrlMatch({ sport: m.sport, league: m.league, homeTeam: m.home_team, awayTeam: m.away_team })) continue;
         if (m?.id) matchByKey.set(String(m.id), m);
+        const h = normSlug(m.home_team);
+        const a = normSlug(m.away_team);
+        if (h && a) {
+          matchByKey.set(`pair:${h}__${a}`, m);
+          matchByKey.set(`pair:${[h, a].sort().join("__")}`, m);
+        }
       }
 
       const nextInsightsMap: Record<string, MatchMarketInsight> = {};
@@ -1687,13 +1694,34 @@ function getAvailableMarketsForSport(sport: SportFilter) {
 
       for (const mkt of (marketRowsRes as any)?.data ?? []) {
         const canonId = String(mkt?.canonical_match_id || "");
-        const matchInfo = matchByKey.get(canonId);
+        let matchInfo = matchByKey.get(canonId);
+        if (!matchInfo && canonId.includes("__")) {
+          const parts = canonId.split("__");
+          if (parts.length >= 3) {
+            const hSlug = normSlug(parts[1]);
+            const aSlug = normSlug(parts[2]);
+            matchInfo = matchByKey.get(`pair:${hSlug}__${aSlug}`) ?? matchByKey.get(`pair:${[hSlug, aSlug].sort().join("__")}`);
+            if (!matchInfo && hSlug && aSlug) {
+              const toTitle = (raw: string) => raw.replace(/_/g, " ").replace(/\w/g, (c) => c.toUpperCase());
+              matchInfo = {
+                id: canonId,
+                sport: parts[0],
+                league: "",
+                home_team: toTitle(parts[1]),
+                away_team: toTitle(parts[2]),
+                kickoff_at: parts[3] ? `${parts[3]}T00:00:00Z` : String(mkt?.updated_at || new Date().toISOString()),
+                status: String(mkt?.status || "OPEN").toUpperCase() === "OPEN" ? "LIVE" : String(mkt?.status || "NS"),
+              };
+            }
+          }
+        }
         if (!matchInfo) continue;
+        if (isSrlMatch({ sport: matchInfo.sport, league: matchInfo.league, homeTeam: matchInfo.home_team, awayTeam: matchInfo.away_team })) continue;
 
         const mType = String(mkt?.market_type || "MARKET").toUpperCase();
         const lineNum = Number(mkt?.line ?? 0);
         const fetchedAt = String(mkt?.updated_at || new Date().toISOString());
-        const commence = String(matchInfo?.commence_time || fetchedAt);
+        const commence = String(matchInfo?.kickoff_at || matchInfo?.commence_time || fetchedAt);
         const homeTeam = String(matchInfo?.home_team || "");
         const awayTeam = String(matchInfo?.away_team || "");
         const sportVal = matchInfo?.sport ? String(matchInfo.sport) : null;
@@ -3912,21 +3940,7 @@ const latestTickMs = useMemo(() => {
               );
               const meta = extractScoreMeta(sc);
               const sid = meta.matchId || `${pairKey}-${idx}`;
-              allUniqueGames.push({
-                id: sid,
-                matchId: sid,
-                sport: sp,
-                league: String(sc.leagueName || ""),
-                homeTeam: String(sc.homeTeam || ""),
-                awayTeam: String(sc.awayTeam || ""),
-                lineKey: "",
-                marketTag: "LIVE",
-                odds: 0,
-                point: 2.5,
-                edgePct: 0,
-                clock: meta.clock,
-                score: meta.score,
-              });
+              // Skip score-only shell without Dafabet odds
             }
 
             const scopedInPlayGames: Array<{
