@@ -1,0 +1,514 @@
+{
+  "version": "1.0.0",
+  "cohortRules": {
+    "highVolumeMin": 20,
+    "lowVolumeMin": 10,
+    "oddsTolerance": 0.03
+  },
+  "sportOrder": [
+    {
+      "id": "ALL",
+      "label": "ALL"
+    },
+    {
+      "id": "CRICKET",
+      "label": "Cricket"
+    },
+    {
+      "id": "FOOTBALL",
+      "label": "Football"
+    },
+    {
+      "id": "TENNIS",
+      "label": "Tennis"
+    },
+    {
+      "id": "BASKETBALL",
+      "label": "Basketball"
+    },
+    {
+      "id": "VOLLEYBALL",
+      "label": "VolleyBall"
+    },
+    {
+      "id": "BADMINTON",
+      "label": "Badminton"
+    },
+    {
+      "id": "TABLE_TENNIS",
+      "label": "Table Tennis"
+    },
+    {
+      "id": "ICE_HOCKEY",
+      "label": "Ice Hockey"
+    }
+  ],
+  "sports": {
+    "ALL": {
+      "label": "ALL",
+      "outcomeType": "MIXED",
+      "markets": [
+        {
+          "id": "HEAD_TO_HEAD",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "WDW_REGULAR",
+          "label": "Win/Draw/Win - Regular Time",
+          "kind": "3WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "OVER_UNDER",
+          "label": "Over/Under",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "BTTS",
+          "label": "Both Teams To Score - Regular Time",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "CRICKET": {
+      "label": "Cricket",
+      "outcomeType": "2WAY",
+      "excludeTestMatches": true,
+      "phases": [
+        "OPEN",
+        "POST_TOSS",
+        "LIVE",
+        "POST_INNINGS_1",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "CR_H2H_MATCH",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "CR_1ST_INN_TOTAL_RUNS",
+          "label": "First Innings Total Runs - 1st Innings",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "FOOTBALL": {
+      "label": "Football",
+      "outcomeType": "3WAY",
+      "threeWayHomeDrawAway": true,
+      "phases": [
+        "OPEN",
+        "PRE_DRIFT",
+        "LIVE",
+        "HT",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "FB_WDW_REGULAR",
+          "label": "Win/Draw/Win - Regular Time",
+          "kind": "3WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "FB_OU_REGULAR",
+          "label": "Over/Under - Regular Time",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "FB_BTTS_REGULAR",
+          "label": "Both Teams To Score - Regular Time",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "FB_DOUBLE_CHANCE_REGULAR",
+          "label": "Double Chance - Regular Time",
+          "kind": "3WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "FB_WDW_FIRST_HALF",
+          "label": "Win/Draw/Win - First Half",
+          "kind": "3WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "FB_OU_FIRST_HALF",
+          "label": "Over/Under - First Half",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "FB_CORRECT_SCORE_MATCH",
+          "label": "Correct Score - Match",
+          "kind": "SCORE",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "TENNIS": {
+      "label": "Tennis",
+      "outcomeType": "2WAY",
+      "phases": [
+        "OPEN",
+        "LIVE",
+        "SET_BREAK",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "TN_H2H_MATCH",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TN_OU_GAMES_MATCH",
+          "label": "Over/Under Games - Match",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TN_H2H_1ST_SET",
+          "label": "Head To Head - 1st Set",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TN_OU_GAMES_1ST_SET",
+          "label": "Over/Under Games - 1st Set",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TN_EXACT_SETS_MATCH",
+          "label": "Exact number of sets - Match",
+          "kind": "PROP",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "BASKETBALL": {
+      "label": "Basketball",
+      "outcomeType": "2WAY",
+      "phases": [
+        "OPEN",
+        "LIVE",
+        "HT",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "BK_H2H_MATCH",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "BK_OU_MATCH",
+          "label": "Over/Under - Match",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "BK_H2H_FIRST_HALF",
+          "label": "Head To Head - 1st Half",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "BK_OU_FIRST_HALF",
+          "label": "Over/Under - 1st Half",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "VOLLEYBALL": {
+      "label": "VolleyBall",
+      "outcomeType": "2WAY",
+      "phases": [
+        "OPEN",
+        "LIVE",
+        "SET_BREAK",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "VB_H2H_MATCH",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "VB_OU_POINTS_MATCH",
+          "label": "Over/Under Points - Match",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "VB_EXACT_SETS_MATCH",
+          "label": "Exact number of sets - Match",
+          "kind": "PROP",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "VB_CORRECT_SCORE_MATCH",
+          "label": "Correct Score - Match",
+          "kind": "SCORE",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "BADMINTON": {
+      "label": "Badminton",
+      "outcomeType": "2WAY",
+      "phases": [
+        "OPEN",
+        "LIVE",
+        "GAME_BREAK",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "BD_H2H_MATCH",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "BD_OU_POINTS_MATCH",
+          "label": "Over/Under - Points - Match",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "BD_H2H_FIRST_GAME",
+          "label": "Head To Head - 1st Game",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "TABLE_TENNIS": {
+      "label": "Table Tennis",
+      "outcomeType": "2WAY",
+      "phases": [
+        "OPEN",
+        "LIVE",
+        "GAME_BREAK",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "TT_H2H_MATCH",
+          "label": "Head To Head - Match",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TT_OU_POINTS_MATCH",
+          "label": "Over/Under Points - Match",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TT_GAME_EXTRA_POINTS_1ST_GAME",
+          "label": "Game Extra Points - 1st Game",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "TT_CORRECT_SCORE_MATCH",
+          "label": "Correct Score - Match",
+          "kind": "SCORE",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    },
+    "ICE_HOCKEY": {
+      "label": "Ice Hockey",
+      "outcomeType": "2WAY",
+      "phases": [
+        "OPEN",
+        "LIVE",
+        "PERIOD_BREAK",
+        "FINAL"
+      ],
+      "markets": [
+        {
+          "id": "IH_H2H_REGULAR",
+          "label": "Head To Head - Regular Time",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "IH_BTTS_REGULAR",
+          "label": "Both Teams To Score - Regular Time",
+          "kind": "2WAY",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        },
+        {
+          "id": "IH_OU_TOTAL_GOALS_MATCH",
+          "label": "Over/Under Total Goals - Match",
+          "kind": "OU",
+          "views": [
+            "DAYBOARD",
+            "LIVEFEED",
+            "INPLAY"
+          ]
+        }
+      ]
+    }
+  }
+}

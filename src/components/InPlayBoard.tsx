@@ -490,7 +490,7 @@ function ExpandableGameRow({
                 id: primarySpec?.id || "PRIMARY_H2H",
                 title:
                   primarySpec?.label ||
-                  (spKey === "FOOTBALL" || spKey === "ICE_HOCKEY"
+                  (spKey === "FOOTBALL"
                     ? "Win/Draw/Win - Regular Time"
                     : "Head To Head - Match"),
               };
@@ -515,10 +515,11 @@ function ExpandableGameRow({
               const homeName = game.homeTeam || game.bestPrediction.home || "Home";
               const awayName = game.awayTeam || game.bestPrediction.away || "Away";
               const isThreeWay =
-                secId.includes("WDW") ||
-                secId.includes("1X2") ||
-                secId === "FIRST_HALF" ||
-                ((spKey === "FOOTBALL" || spKey === "ICE_HOCKEY") && secId === "PRIMARY_H2H");
+                spKey === "FOOTBALL" &&
+                (secId.includes("WDW") ||
+                  secId.includes("1X2") ||
+                  secId === "FIRST_HALF" ||
+                secId === "PRIMARY_H2H");
 
               list.forEach((m, idx) => {
                 const fullOpt = formatMarketOptionTitle(m).replace(/\s*\?+$/, "").trim();
