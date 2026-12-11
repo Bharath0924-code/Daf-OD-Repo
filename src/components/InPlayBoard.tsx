@@ -903,7 +903,7 @@ export function InPlayBoard({
         <div className="xl:col-span-9 space-y-3">
           {/* 1st Row: Sport Strip (larger, primary font) + 2nd Row: Smaller Filter/Action Controls */}
           <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700/80 p-3 space-y-2.5 shadow-2xs">
-            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 w-full font-sans">
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 w-full font-sans">
               {(sportCounts["ALL"] ?? 0) === 0 ? (
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs">
                   <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
@@ -915,7 +915,7 @@ export function InPlayBoard({
                   </span>
                 </span>
               ) : null}
-              {[{ id: "ALL", label: "All Sports" }, ...REQUIRED_SPORTS]
+              {[{ id: "ALL", label: "ALL" }, ...REQUIRED_SPORTS]
                 .filter((sp) => (sportCounts[sp.id] ?? 0) > 0)
                 .map((sp) => {
                 const active = sport === sp.id;
@@ -927,7 +927,7 @@ export function InPlayBoard({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSport(sp.id)}
-                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-sans text-[11.5px] font-semibold tracking-tight whitespace-nowrap transition-all cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg font-sans text-[11.5px] font-semibold tracking-tight whitespace-nowrap transition-all cursor-pointer ${
                       active
                         ? "bg-emerald-700 text-white shadow-xs"
                         : "bg-neutral-100 dark:bg-slate-800 text-neutral-800 dark:text-slate-200 hover:bg-neutral-200 dark:hover:bg-slate-700"
