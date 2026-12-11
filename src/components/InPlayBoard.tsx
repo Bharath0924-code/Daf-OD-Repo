@@ -435,9 +435,17 @@ function ExpandableGameRow({
             const spKey = (String(game.sport || "FOOTBALL").toUpperCase() as DafabetSportKey);
             const configuredSpec = DAFABET_SPORT_MARKETS[spKey] || DAFABET_SPORT_MARKETS.ALL;
 
-            const classifySection = (m: InPlayPrediction): { id: string; title: string } => {
-              const title = formatMarketOptionTitle(m);
-              const lower = title.toLowerCase();
+            const stripMarketPrefix = (rawTitle: string): string => {
+              const idx = rawTitle.indexOf(":");
+              if (idx > 0 && idx < 45) {
+                return rawTitle.slice(idx + 1).trim();
+              }
+              return rawTitle.trim();
+            };
+
+            const classifySection = (m: InPlayPrediction): { id: string; title: string } | null => {
+              const rawTitle = formatMarketOptionTitle(m);
+              const lower = rawTitle.toLowerCase();
               const rec = m as unknown as Record<string, unknown>;
               const mKey = String(rec.marketType ?? rec.market_type ?? "").toUpperCase();
 
@@ -472,23 +480,29 @@ function ExpandableGameRow({
               if (/1st inn|first inn/.test(lower) || mKey.includes("1ST_INN")) {
                 return { id: "CR_1ST_INN", title: "First Innings Total Runs - 1st Innings" };
               }
-              if (/over|under|o\/u/.test(lower) || mKey.includes("OU_") || mKey.includes("TOTAL")) {
+              if (/\bover\b|\bunder\b|o\/u|\?/.test(lower) || mKey.includes("OU_") || mKey.includes("TOTAL")) {
                 const ouSpec = configuredSpec.find((s) => s.kind === "OU");
-                return { id: ouSpec?.id || "OU_MARKET", title: ouSpec?.label || "Over/Under - Match" };
+                if (!ouSpec) return null;
+                return { id: ouSpec.id, title: ouSpec.label };
               }
               const primarySpec = configuredSpec[0];
               return {
                 id: primarySpec?.id || "PRIMARY_H2H",
-                title: primarySpec?.label || (spKey === "FOOTBALL" ? "Win/Draw/Win - Regular Time" : "Head To Head - Match"),
+                title:
+                  primarySpec?.label ||
+                  (spKey === "FOOTBALL" || spKey === "ICE_HOCKEY"
+                    ? "Win/Draw/Win - Regular Time"
+                    : "Head To Head - Match"),
               };
             };
 
-            const sectionMap = new Map<string, { id: string; title: string; items: typeof game.markets }>();
+            const sectionMap = new Map<string, { id: string; title: string; kind?: string; items: typeof game.markets }>();
             for (const spec of configuredSpec) {
-              sectionMap.set(spec.id, { id: spec.id, title: spec.label, items: [] });
+              sectionMap.set(spec.id, { id: spec.id, title: spec.label, kind: spec.kind, items: [] });
             }
             for (const m of game.markets) {
               const sec = classifySection(m);
+              if (!sec) continue;
               const bucket = sectionMap.get(sec.id) ?? { id: sec.id, title: sec.title, items: [] };
               bucket.items.push(m);
               sectionMap.set(sec.id, bucket);
@@ -496,38 +510,66 @@ function ExpandableGameRow({
 
             const activeSections = Array.from(sectionMap.values()).filter((s, idx) => s.items.length > 0 || idx === 0);
 
-            const groupByRunner = (list: typeof game.markets) => {
+            const groupByRunner = (list: typeof game.markets, secId: string) => {
               const map = new Map<string, typeof game.markets>();
               const homeName = game.homeTeam || game.bestPrediction.home || "Home";
               const awayName = game.awayTeam || game.bestPrediction.away || "Away";
+              const isThreeWay =
+                secId.includes("WDW") ||
+                secId.includes("1X2") ||
+                secId === "FIRST_HALF" ||
+                ((spKey === "FOOTBALL" || spKey === "ICE_HOCKEY") && secId === "PRIMARY_H2H");
+
               list.forEach((m, idx) => {
-                const opt = formatMarketOptionTitle(m);
+                const fullOpt = formatMarketOptionTitle(m).replace(/\s*\?+$/, "").trim();
+                const opt = stripMarketPrefix(fullOpt);
                 const lower = opt.toLowerCase();
+                const fullLower = fullOpt.toLowerCase();
                 const isGeneric =
                   !opt ||
                   lower === "live" ||
                   lower === "match winner" ||
+                  lower === "head to head" ||
                   lower === "head to head - match" ||
+                  lower === "head to head - regular time" ||
+                  lower === "win/draw/win - regular time" ||
+                  lower === "win/draw/win - first half" ||
+                  lower === "win/draw/win" ||
                   lower === "winner" ||
                   lower === "1x2" ||
                   lower === "moneyline";
+
                 const runner =
-                  lower.includes(homeName.toLowerCase()) || lower.includes("home") || lower === "1"
-                    ? homeName
-                    : lower.includes(awayName.toLowerCase()) || lower.includes("away") || lower === "2"
-                    ? awayName
-                    : lower.includes("draw") || lower === "x"
+                  lower === "draw" || lower === "x" || /\bdraw\b/.test(lower) || /\bdraw\b/.test(fullLower)
                     ? "Draw"
+                    : lower.includes(homeName.toLowerCase()) || lower === "home" || lower === "1"
+                    ? homeName
+                    : lower.includes(awayName.toLowerCase()) || lower === "away" || lower === "2"
+                    ? awayName
                     : isGeneric
-                    ? idx % 2 === 0
+                    ? isThreeWay
+                      ? idx % 3 === 0
+                        ? homeName
+                        : idx % 3 === 1
+                        ? "Draw"
+                        : awayName
+                      : idx % 2 === 0
                       ? homeName
                       : awayName
                     : opt;
+
                 const arr = map.get(runner) ?? [];
                 arr.push(m);
                 map.set(runner, arr);
               });
-              return Array.from(map.entries());
+
+              const entries = Array.from(map.entries());
+              if (isThreeWay) {
+                const orderRank = (name: string) =>
+                  name === homeName ? 0 : name === "Draw" ? 1 : name === awayName ? 2 : 3;
+                entries.sort((a, b) => orderRank(a[0]) - orderRank(b[0]));
+              }
+              return entries;
             };
 
             const renderSelectionRows = (list: typeof game.markets, prefix: string) => {
@@ -539,7 +581,7 @@ function ExpandableGameRow({
                   </div>
                 );
               }
-              const groups = groupByRunner(validList);
+              const groups = groupByRunner(validList, prefix);
               return groups.map(([runnerName, items], gIdx) => {
                 const m = items[0];
                 const mAge = ageLabel(m.ageSec);
@@ -814,12 +856,17 @@ export function InPlayBoard({
   }, [model.games, inPlayGames]);
 
   const sportItems = useMemo(() => {
-    if (sport === "ALL") return all;
-    return all.filter((p) => normalizeBoardSport(p.sport) === sport);
+    const fresh = all.filter((p) => p.ageSec === null || p.ageSec <= 10800);
+    if (sport === "ALL") return fresh;
+    return fresh.filter((p) => normalizeBoardSport(p.sport) === sport);
   }, [all, sport]);
 
   const liveOnlyItems = useMemo(() => {
-    return all.filter((p) => p.signal !== "STALE" || Boolean(p.clock && p.clock.toUpperCase() !== "FT"));
+    return all.filter(
+      (p) =>
+        (p.ageSec === null || p.ageSec <= 10800) &&
+        (p.signal !== "STALE" || Boolean(p.clock && p.clock.toUpperCase() !== "FT"))
+    );
   }, [all]);
 
   const sportCounts = useMemo(() => {
