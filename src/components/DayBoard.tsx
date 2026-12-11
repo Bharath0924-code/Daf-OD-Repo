@@ -967,15 +967,15 @@ export function DayBoard({
 
 
 
-              <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-1.5 border-t border-[#e2e8f0]">
+              <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5 pt-1.5 border-t border-[#e2e8f0]">
                 {showWindowRow ? (
-                  <div className="flex flex-wrap items-center gap-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-700/80 px-1.5 py-1">
+                  <div className="flex flex-wrap xl:flex-nowrap items-center gap-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-700/80 px-1 py-0.5 shrink-0">
                     {WINDOW_HOURS.map((h) => (
                       <button
                         key={h}
                         type="button"
                         onClick={() => setWindowHours(h)}
-                        className={`border font-bold cursor-pointer transition     leading-tight px-2.5 py-1 rounded-md text-[10.5px] leading-tight ${h === 3 ? (windowHours === 3 ? "bg-rose-600 dark:bg-rose-400 text-white dark:text-slate-950 border-rose-700 dark:border-rose-300" : "bg-rose-100/90 dark:bg-rose-950/75 text-rose-950 dark:text-rose-200 border-rose-300 dark:border-rose-700 hover:bg-rose-200/80 dark:hover:bg-rose-900/80") : h === 6 ? (windowHours === 6 ? "bg-amber-600 dark:bg-amber-400 text-white dark:text-slate-950 border-amber-700 dark:border-amber-300" : "bg-amber-100/90 dark:bg-amber-950/75 text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-200/80 dark:hover:bg-amber-900/80") : h === 12 ? (windowHours === 12 ? "bg-indigo-600 dark:bg-indigo-400 text-white dark:text-slate-950 border-indigo-700 dark:border-indigo-300" : "bg-indigo-100/90 dark:bg-indigo-950/75 text-indigo-950 dark:text-indigo-200 border-indigo-300 dark:border-indigo-700 hover:bg-indigo-200/80 dark:hover:bg-indigo-900/80") : windowHours === 24 ? "bg-cyan-700 dark:bg-cyan-400 text-white dark:text-slate-950 border-cyan-800 dark:border-cyan-300" : "bg-cyan-100/90 dark:bg-cyan-950/75 text-cyan-950 dark:text-cyan-200 border-cyan-300 dark:border-cyan-700 hover:bg-cyan-200/80 dark:hover:bg-cyan-900/80"}`}
+                        className={`border font-bold cursor-pointer transition     px-2 py-0.5 rounded-md text-[10px] leading-tight whitespace-nowrap ${h === 3 ? (windowHours === 3 ? "bg-rose-600 dark:bg-rose-400 text-white dark:text-slate-950 border-rose-700 dark:border-rose-300" : "bg-rose-100/90 dark:bg-rose-950/75 text-rose-950 dark:text-rose-200 border-rose-300 dark:border-rose-700 hover:bg-rose-200/80 dark:hover:bg-rose-900/80") : h === 6 ? (windowHours === 6 ? "bg-amber-600 dark:bg-amber-400 text-white dark:text-slate-950 border-amber-700 dark:border-amber-300" : "bg-amber-100/90 dark:bg-amber-950/75 text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-200/80 dark:hover:bg-amber-900/80") : h === 12 ? (windowHours === 12 ? "bg-indigo-600 dark:bg-indigo-400 text-white dark:text-slate-950 border-indigo-700 dark:border-indigo-300" : "bg-indigo-100/90 dark:bg-indigo-950/75 text-indigo-950 dark:text-indigo-200 border-indigo-300 dark:border-indigo-700 hover:bg-indigo-200/80 dark:hover:bg-indigo-900/80") : windowHours === 24 ? "bg-cyan-700 dark:bg-cyan-400 text-white dark:text-slate-950 border-cyan-800 dark:border-cyan-300" : "bg-cyan-100/90 dark:bg-cyan-950/75 text-cyan-950 dark:text-cyan-200 border-cyan-300 dark:border-cyan-700 hover:bg-cyan-200/80 dark:hover:bg-cyan-900/80"}`}
                       >
                         Next {h}H ({countFor(h)})
                       </button>
@@ -988,33 +988,51 @@ export function DayBoard({
                   </span>
                 )}
 
-                <div className="flex flex-wrap items-center justify-center gap-1 text-[10.5px] font-mono rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-700/80 px-1.5 py-1 xl:mx-auto">
-                  {[0, 55, 70, 80].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setMinConfidence(c)}
-                      className={`px-2.5 py-1 rounded-md text-[10.5px] leading-tight border font-bold cursor-pointer transition ${
-                        c === 0
-                          ? minConfidence === 0
-                            ? "bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-950 border-slate-900 dark:border-slate-300"
-                            : "bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700"
-                          : c === 55
-                            ? minConfidence === 55
-                              ? "bg-teal-600 dark:bg-teal-400 text-white dark:text-slate-950 border-teal-700 dark:border-teal-300"
-                              : "bg-teal-100/90 dark:bg-teal-950/75 text-teal-950 dark:text-teal-200 border-teal-300 dark:border-teal-700 hover:bg-teal-200/80 dark:hover:bg-teal-900/80"
-                            : c === 70
-                              ? minConfidence === 70
-                                ? "bg-sky-600 dark:bg-sky-400 text-white dark:text-slate-950 border-sky-700 dark:border-sky-300"
-                                : "bg-sky-100/90 dark:bg-sky-950/75 text-sky-950 dark:text-sky-200 border-sky-300 dark:border-sky-700 hover:bg-sky-200/80 dark:hover:bg-sky-900/80"
-                              : minConfidence === 80
-                                ? "bg-violet-600 dark:bg-violet-400 text-white dark:text-slate-950 border-violet-700 dark:border-violet-300"
-                                : "bg-violet-100/90 dark:bg-violet-950/75 text-violet-950 dark:text-violet-200 border-violet-300 dark:border-violet-700 hover:bg-violet-200/80 dark:hover:bg-violet-900/80"
-                      }`}
-                    >
-                      {c === 0 ? "Any conf" : `${c}+`}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap xl:flex-nowrap items-center justify-center gap-1 text-[10px] font-mono rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-700/80 px-1 py-0.5 shrink-0">
+                  {[0, 55, 60, 70, 80].map((c) => {
+                    const pool =
+                      mode === "LIVE" || mode === "LIVE_ACCA"
+                        ? livePicks
+                        : sportFilteredPre.filter((item) => {
+                            const h = Number(item.hoursToKickoff ?? 999);
+                            if (Number.isFinite(h) && h > windowHours) return false;
+                            if (!showWatch && getSignalTier(item) === "WATCH") return false;
+                            return true;
+                          });
+                    const tierCount = pool.filter((p) => p.confidence >= c).length;
+                    const active = minConfidence === c;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setMinConfidence(c)}
+                        title={c === 0 ? "Show all confidence levels" : `Filter to picks with ${c}%+ confidence`}
+                        className={`px-2 py-0.5 rounded-md text-[10px] leading-tight whitespace-nowrap border font-bold cursor-pointer transition ${
+                          c === 0
+                            ? active
+                              ? "bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-950 border-slate-900 dark:border-slate-300"
+                              : "bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700"
+                            : c === 55
+                              ? active
+                                ? "bg-teal-600 dark:bg-teal-400 text-white dark:text-slate-950 border-teal-700 dark:border-teal-300"
+                                : "bg-teal-100/90 dark:bg-teal-950/75 text-teal-950 dark:text-teal-200 border-teal-300 dark:border-teal-700 hover:bg-teal-200/80 dark:hover:bg-teal-900/80"
+                              : c === 60
+                                ? active
+                                  ? "bg-emerald-600 dark:bg-emerald-400 text-white dark:text-slate-950 border-emerald-700 dark:border-emerald-300"
+                                  : "bg-emerald-100/90 dark:bg-emerald-950/75 text-emerald-950 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/80"
+                                : c === 70
+                                  ? active
+                                    ? "bg-sky-600 dark:bg-sky-400 text-white dark:text-slate-950 border-sky-700 dark:border-sky-300"
+                                    : "bg-sky-100/90 dark:bg-sky-950/75 text-sky-950 dark:text-sky-200 border-sky-300 dark:border-sky-700 hover:bg-sky-200/80 dark:hover:bg-sky-900/80"
+                                  : active
+                                    ? "bg-violet-600 dark:bg-violet-400 text-white dark:text-slate-950 border-violet-700 dark:border-violet-300"
+                                    : "bg-violet-100/90 dark:bg-violet-950/75 text-violet-950 dark:text-violet-200 border-violet-300 dark:border-violet-700 hover:bg-violet-200/80 dark:hover:bg-violet-900/80"
+                        } ${tierCount === 0 && !active ? "opacity-55" : ""}`}
+                      >
+                        {c === 0 ? `Any conf (${tierCount})` : `${c}+ (${tierCount})`}
+                      </button>
+                    );
+                  })}
                   {mode === "UPCOMING" && (
                     <>
                       <label className="inline-flex items-center gap-1    bg-fuchsia-100/90 dark:bg-fuchsia-950/75 text-fuchsia-950 dark:text-fuchsia-200 border border-fuchsia-300 dark:border-fuchsia-700 hover:bg-fuchsia-200/80 dark:hover:bg-fuchsia-900/80 cursor-pointer transition px-2.5 py-1 rounded-md text-[10.5px] leading-tight">
@@ -1044,16 +1062,20 @@ export function DayBoard({
                   )}
                 </div>
 
-                {mode === "UPCOMING" && dedupedPre.length > 0 && (
-                  <div className="flex flex-wrap items-center justify-end gap-1 text-[10.5px] leading-tight font-mono font-bold rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-700/80 px-1.5 py-1">
+                {mode === "UPCOMING" && dedupedPre.length > 0 ? (
+                  <div className="flex flex-nowrap items-center justify-end gap-1 text-[10px] leading-tight font-mono font-bold rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-700/80 px-1 py-0.5 shrink-0 whitespace-nowrap">
 
                       <button
                         type="button"
                         onClick={() => setShowAllPicks((v) => !v)}
-                        className="px-2.5 py-1 rounded-md text-[10.5px] leading-tight border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/80 cursor-pointer"
+                        className={`px-2.5 py-1 rounded-md text-[10.5px] leading-tight border cursor-pointer transition ${
+                          showAllPicks
+                            ? "border-indigo-700 dark:border-indigo-400 bg-indigo-600 dark:bg-indigo-500 text-white hover:bg-indigo-700"
+                            : "border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/80"
+                        }`}
                       >
                         {showAllPicks
-                          ? "Top 8"
+                          ? "Top 3 / col"
                           : `Show All (${dedupedPre.length})`}
                       </button>
 
@@ -1081,6 +1103,8 @@ export function DayBoard({
                       <span>{picksCollapsed ? "Expand" : "Collapse"}</span>
                     </button>
                   </div>
+                ) : (
+                  <div className="hidden xl:block" />
                 )}
               </div>
 
@@ -1151,13 +1175,13 @@ export function DayBoard({
                     );
                     const shownPlay = showAllPicks
                       ? playPicks
-                      : playPicks.slice(0, 8);
+                      : playPicks.slice(0, 3);
                     const shownWatch = showAllPicks
                       ? watchPicks
-                      : watchPicks.slice(0, 8);
+                      : watchPicks.slice(0, 3);
                     const shownStop = showAllPicks
                       ? stopPicks
-                      : stopPicks.slice(0, 8);
+                      : stopPicks.slice(0, 3);
 
                     return (
                       <div className="space-y-2">

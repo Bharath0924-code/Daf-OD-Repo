@@ -621,8 +621,8 @@ export function DayBoardAccumulators({
             </div>
           )}
         </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3 flex flex-col justify-between min-h-[210px]">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-2.5 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-1.5">
                 <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-mono font-extrabold tracking-wider uppercase">ACCA #2</span>
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -634,19 +634,25 @@ export function DayBoardAccumulators({
               </span>
             </div>
             {readyMade.length > 0 ? (
-              <div className="py-2 space-y-1.5">
-                {readyMade[0].legs.slice(0, 3).map((leg, idx) => (
-                  <div key={idx} className="rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate">{leg.fixture}</div>
-                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">{leg.league}</div>
+              <>
+                <div className="space-y-1.5">
+                  {readyMade[0].legs.slice(0, 4).map((leg, idx) => (
+                    <div key={idx} className="rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate">{leg.fixture}</div>
+                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">{leg.league}</div>
+                      </div>
+                      <div className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                        {leg.selectionLabel} @ {leg.odds.toFixed(2)}
+                      </div>
                     </div>
-                    <div className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
-                      {leg.selectionLabel} @ {leg.odds.toFixed(2)}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <div className="mt-auto pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] font-mono text-slate-600 dark:text-slate-400">
+                  <span>Combined: <strong className="text-slate-900 dark:text-slate-100">{readyMade[0].combinedOdds.toFixed(2)}x</strong></span>
+                  <span>Legs: <strong className="text-slate-900 dark:text-slate-100">{readyMade[0].legs.length}</strong></span>
+                </div>
+              </>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-6 px-3">
                 <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">No 2nd accumulator active yet</div>
