@@ -1663,11 +1663,11 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               .range(from, to),
           { pageSize: 1000, maxRows: 2000 }
         ),
-        fetch("/api/live-markets", { cache: "no-store" })
+        fetch("/api/terminal-feed?view=all&sport=ALL", { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
           .then((d) => ({ data: Array.isArray(d?.matches) ? d.matches : [] }))
           .catch(() => ({ data: [] })),
-        fetch("/api/live-markets", { cache: "no-store" })
+        fetch("/api/terminal-feed?view=all&sport=ALL", { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
           .then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] }))
           .catch(() => ({ data: [] })),
@@ -1717,6 +1717,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         if (isSrlMatch({ sport: matchInfo.sport, league: matchInfo.league, homeTeam: matchInfo.home_team, awayTeam: matchInfo.away_team })) continue;
 
         const mType = String(mkt?.market_type || "MARKET").toUpperCase();
+        if (mType === "CR_WDW_MATCH" || mType === "IH_WDW_REGULAR") continue;
         const lineNum = Number(mkt?.line ?? 0);
         const fetchedAt = String(mkt?.updated_at || new Date().toISOString());
         const commence = String(matchInfo?.kickoff_at || matchInfo?.commence_time || fetchedAt);

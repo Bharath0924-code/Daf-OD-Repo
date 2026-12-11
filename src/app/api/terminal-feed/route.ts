@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/sharedFeedStore";
 import { isSrlMatch } from "@/lib/srlFilter";
 import {
@@ -13,6 +13,7 @@ import {
 const DISALLOWED_MARKETS = new Set(["CR_WDW_MATCH", "IH_WDW_REGULAR"]);
 
 export async function GET(req: NextRequest) {
+  await connection();
   if (!serverSupabase) {
     return NextResponse.json(
       { ok: false, error: "Server Supabase not configured" },
