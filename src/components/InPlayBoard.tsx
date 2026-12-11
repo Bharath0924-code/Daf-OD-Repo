@@ -769,6 +769,7 @@ export function InPlayBoard({
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"SIGNAL" | "EDGE" | "ODDS">("SIGNAL");
   const [pins, setPins] = useState<string[]>([]);
+  const [visibleLimit, setVisibleLimit] = useState<number>(60);
   const [expandedGameIds, setExpandedGameIds] = useState<Set<string>>(new Set());
   const [diag, setDiag] = useState<Array<{ table: string; ok: boolean; rows?: number; error?: string }> | null>(null);
   const loggedRef = useRef<Set<string>>(new Set());
@@ -912,8 +913,9 @@ export function InPlayBoard({
   useEffect(() => {
     if ((sportCounts["ALL"] ?? 0) === 0) return;
     const activeCount = sportCounts[sport] ?? 0;
-    if (activeCount === 0) {
-      setSport("ALL");
+    if (activeCount === 0 && sport !== "ALL") {
+      const firstPopulated = REQUIRED_SPORTS.find((r) => (sportCounts[r.id] ?? 0) > 0);
+      if (firstPopulated) setSport(firstPopulated.id);
     }
   }, [sportCounts, sport]);
 

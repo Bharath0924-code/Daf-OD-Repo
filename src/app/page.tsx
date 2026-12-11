@@ -1629,24 +1629,24 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               .eq("bookmaker", "Dafabet")
               .order("fetched_at", { ascending: false })
               .range(from, to),
-          { pageSize: 1000, maxRows: 2500 }
+          { pageSize: 800, maxRows: 800 }
         ),
         supabase
           .from("prematch_results")
           .select("match_id,home_goals,away_goals,total_goals")
-          .limit(2500),
+          .limit(1000),
         (async () => {
           const extended = await supabase
             .from("graded_line_outcomes")
             .select(
               "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds,open_odds,closing_odds"
             )
-            .limit(5000);
+            .limit(1500);
           if (!extended.error) return extended;
           return await supabase
             .from("graded_line_outcomes")
             .select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds")
-            .limit(5000);
+            .limit(1500);
         })(),
         fetchAllRows<any>(
           (from, to) =>
@@ -1657,7 +1657,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               )
               .order("fetched_at", { ascending: false })
               .range(from, to),
-          { pageSize: 1000, maxRows: 2500 }
+          { pageSize: 800, maxRows: 800 }
         ),
         fetchAllRows<any>(
           (from, to) =>
@@ -1815,11 +1815,11 @@ function getAvailableMarketsForSport(sport: SportFilter) {
 
       const mergedPrematch = [
         ...(filterOverUnder((tickRows as any[]) ?? []) as RawTick[]),
-        ...marketPrematchTicks,
+        ...marketPrematchTicks.slice(0, 400),
       ];
       const mergedLive = [
         ...(filterOverUnder((liveTickRows as any[]) ?? []) as LiveRawTick[]),
-        ...marketLiveTicks,
+        ...marketLiveTicks.slice(0, 900),
       ];
 
       setTicks(mergedPrematch);
