@@ -247,3 +247,41 @@ export function normalizeDafabetMarket(
 
   return { allowed: false, sportKey, marketKey: up, marketLabel: raw };
 }
+
+
+export interface CricketLifecycleSnapshot {
+  phase: "PREMATCH" | "AFTER_TOSS" | "AFTER_1ST_INN";
+  prematch?: { side_a?: number | null; side_b?: number | null; captured_at?: string } | null;
+  after_toss?: { side_a?: number | null; side_b?: number | null; shift_a_pct?: number; captured_at?: string } | null;
+  after_1st_inn?: { side_a?: number | null; side_b?: number | null; inn1_score?: string; captured_at?: string } | null;
+}
+
+export interface HistoricalWinPctStat {
+  win_pct: number;
+  wins: number;
+  total: number;
+  band: string;
+}
+
+export interface MatchMarketInsight {
+  cricketLifecycle?: CricketLifecycleSnapshot | null;
+  historicalWinPct?: HistoricalWinPctStat | null;
+  marketLabel?: string;
+}
+
+const MARKET_ID_TO_LABEL: Record<string, string> = Object.fromEntries(
+  Object.values(DAFABET_SPORT_MARKETS)
+    .flat()
+    .map((m) => [m.id, m.label])
+);
+
+export function getDafabetMarketLabel(marketKey: string | null | undefined): string {
+  const k = String(marketKey || "").toUpperCase();
+  if (MARKET_ID_TO_LABEL[k]) return MARKET_ID_TO_LABEL[k];
+  if (k === "MATCH_WINNER" || k === "HEAD_TO_HEAD_MATCH") return "Head To Head - Match";
+  if (k === "1X2" || k === "WDW_REGULAR") return "Win/Draw/Win - Regular Time";
+  if (k === "BTTS" || k === "BTTS_REGULAR") return "Both Teams To Score - Regular Time";
+  if (k === "DOUBLE_CHANCE" || k === "DOUBLE_CHANCE_REGULAR") return "Double Chance - Regular Time";
+  if (k === "OU_LADDER" || k === "OVER_UNDER_REGULAR" || k === "TOTALS") return "Over/Under - Regular Time";
+  return k.replace(/_/g, " ");
+}

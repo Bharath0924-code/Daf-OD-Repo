@@ -1,6 +1,6 @@
 "use client";
 import { isSrlMatch } from "@/lib/srlFilter";
-import { DAFABET_SPORT_MARKETS, normalizeDafabetMarket } from "@/lib/dafabetMarketNormalizer";
+import { ALL_OVER_UNDER_MARKET_KEYS, DAFABET_SPORT_MARKETS, getDafabetMarketLabel, normalizeDafabetMarket, type MatchMarketInsight } from "@/lib/dafabetMarketNormalizer";
 import { LiveFeedBoard } from "@/components/LiveFeedBoard";
 import { InPlayBoard } from "@/components/InPlayBoard";
 import { isOverUnderMarket, filterOverUnder } from "@/lib/marketFilter";
@@ -1509,6 +1509,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   const [steamOnly, setSteamOnly] = useState(false);
   const [positiveEdgeOnly, setPositiveEdgeOnly] = useState(false);
   const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null);
+  const [marketInsightsByMatch, setMarketInsightsByMatch] = useState<Record<string, MatchMarketInsight>>({});
   const [stakeAmount, setStakeAmount] = useState<number>(1000);
 
   async function writeAuditLog(
@@ -1680,6 +1681,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         if (m?.id) matchByKey.set(String(m.id), m);
       }
 
+      const nextInsightsMap: Record<string, MatchMarketInsight> = {};
       const marketPrematchTicks: RawTick[] = [];
       const marketLiveTicks: LiveRawTick[] = [];
 
@@ -1704,7 +1706,22 @@ function getAvailableMarketsForSport(sport: SportFilter) {
           { label: mkt?.draw_label, odds: mkt?.draw_odds },
         ];
         if (mkt?.extra_outcomes && typeof mkt.extra_outcomes === "object") {
-          for (const [k, v] of Object.entries(mkt.extra_outcomes as Record<string, unknown>)) {
+          const eo = mkt.extra_outcomes as Record<string, unknown>;
+          const pairKey = `${homeTeam.toLowerCase().replace(/[^a-z0-9]+/g, "")}__${awayTeam.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+          const existingInsight = nextInsightsMap[canonId] ?? (pairKey !== "__" ? nextInsightsMap[pairKey] : undefined) ?? {};
+          const updatedInsight: MatchMarketInsight = {
+            ...existingInsight,
+            marketLabel: getDafabetMarketLabel(mType),
+            ...(eo._cricket_lifecycle ? { cricketLifecycle: eo._cricket_lifecycle as MatchMarketInsight["cricketLifecycle"] } : {}),
+            ...(eo._historical_win_pct ? { historicalWinPct: eo._historical_win_pct as MatchMarketInsight["historicalWinPct"] } : {}),
+          };
+          if (eo._cricket_lifecycle || eo._historical_win_pct) {
+            nextInsightsMap[canonId] = updatedInsight;
+            if (pairKey !== "__") nextInsightsMap[pairKey] = updatedInsight;
+          }
+
+          for (const [k, v] of Object.entries(eo)) {
+            if (k.startsWith("_")) continue;
             if (v && typeof v === "object" && !Array.isArray(v)) {
               const slot = v as { over?: unknown; under?: unknown };
               if (slot.over !== undefined) pairs.push({ label: `Over ${k}`, odds: slot.over });
@@ -1715,15 +1732,25 @@ function getAvailableMarketsForSport(sport: SportFilter) {
           }
         }
 
+        const isOuMkt = ALL_OVER_UNDER_MARKET_KEYS.has(mType) || mType.startsWith("OU_");
+        const isPrimaryH2h =
+          mType === "HEAD_TO_HEAD_MATCH" ||
+          mType === "MATCH_WINNER" ||
+          mType.endsWith("_H2H_MATCH") ||
+          mType.endsWith("_H2H_REGULAR") ||
+          mType.endsWith("_WDW_REGULAR") ||
+          mType === "1X2";
+        const prettyMkt = getDafabetMarketLabel(mType);
+
         for (const pItem of pairs) {
           const label = String(pItem.label || "").trim();
           const oddsVal = Number(pItem.odds);
           if (!label || !Number.isFinite(oddsVal) || oddsVal <= 1) continue;
 
           const outcomeName =
-            mType === "HEAD_TO_HEAD_MATCH" || mType === "MATCH_WINNER"
+            isPrimaryH2h || isOuMkt
               ? label
-              : `${mType}: ${label}`;
+              : `${prettyMkt}: ${label}`;
 
           if (isLiveMatch) {
             marketLiveTicks.push({
@@ -1773,6 +1800,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         filterOverUnder((((gradedRows as any)?.data ?? gradedRows) as any[]) ?? []) as RawGradedOutcome[]
       );
       setLiveTicks(mergedLive);
+      setMarketInsightsByMatch(nextInsightsMap);
       setLivePredictions((livePredRows as LivePredictionRow[]) ?? []);
       setNowMs(Date.now());
       await fetchLiveScores();
@@ -3670,6 +3698,7 @@ const latestTickMs = useMemo(() => {
     marketSupported={true}
     bankroll={unitBankroll}
     health={buildBoardHealth(settledTallies, tickAgeMinutes)}
+    marketInsightsByMatch={marketInsightsByMatch}
     selectedLineKey={selectedLineKey}
     onSelectLine={(key) => setSelectedLineKey(key)}
     loading={loadingData}
@@ -4129,6 +4158,7 @@ const latestTickMs = useMemo(() => {
               selectedMarket={selectedMarket}
               configuredMarkets={getAvailableMarketsForSport(inPlaySport as SportFilter)}
               scoresLoaded={liveScores.length}
+              marketInsightsByMatch={marketInsightsByMatch}
               loading={loadingData}
             />
           </div>
@@ -4178,6 +4208,7 @@ const latestTickMs = useMemo(() => {
               patternRows={liveLearningStats.patternRows}
               learnedMatches={liveLearningStats.learnedMatches}
               loading={Boolean(loadingData)}
+              marketInsightsByMatch={marketInsightsByMatch}
             />
           </div>
         );

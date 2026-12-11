@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import type { MatchMarketInsight } from "@/lib/dafabetMarketNormalizer";
 import type { LiveFeedModel, LiveGame, LiveGameMarket, LiveLane } from "@/lib/liveFeedModel";
 
 const LANES: { key: LiveLane; label: string }[] = [
@@ -267,7 +268,7 @@ function getLaneTabSurface(l: LiveLane, active: boolean): string {
   }
 }
 
-function GameRow({ game, open, onToggle }: { game: LiveGame; open: boolean; onToggle: () => void }) {
+function GameRow({ game, insight, open, onToggle }: { game: LiveGame; insight?: MatchMarketInsight; open: boolean; onToggle: () => void }) {
   const live = game.lane === "LIVE" || game.lane === "HALFTIME";
   const f = freshness(game.lastOddsAgeSec);
   return (
@@ -313,6 +314,20 @@ function GameRow({ game, open, onToggle }: { game: LiveGame; open: boolean; onTo
               {game.source === "SCORE_ONLY" ? " · no odds from the odds source" : ""}
             </div>
             <div className="text-[11px] font-extrabold truncate leading-tight mt-0.5 text-slate-900 dark:text-slate-100">{game.home} vs {game.away}</div>
+            {(insight?.cricketLifecycle || insight?.historicalWinPct) && (
+              <div className="flex flex-wrap items-center gap-1 mt-0.5 text-[9px] font-mono">
+                {insight.cricketLifecycle && (
+                  <span className="px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300/70">
+                    PRE {insight.cricketLifecycle.prematch?.side_a ?? "--"} | TOSS {insight.cricketLifecycle.after_toss?.side_a ?? "WAIT"} | 1INN {insight.cricketLifecycle.after_1st_inn?.side_a ?? "WAIT"}
+                  </span>
+                )}
+                {insight.historicalWinPct && (
+                  <span className="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300/70 font-bold">
+                    HIST {insight.historicalWinPct.win_pct}% ({insight.historicalWinPct.wins}/{insight.historicalWinPct.total})
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
         {live && (
@@ -369,12 +384,14 @@ export function LiveFeedBoard({
   patternRows,
   learnedMatches,
   loading = false,
+  marketInsightsByMatch = {},
 }: {
   model: LiveFeedModel;
   scoresLoaded: number;
   patternRows: number;
   learnedMatches: number;
   loading?: boolean;
+  marketInsightsByMatch?: Record<string, MatchMarketInsight>;
 }) {
   const [lane, setLane] = useState<LiveLane>("LIVE");
   const [sport, setSport] = useState<string>("ALL");

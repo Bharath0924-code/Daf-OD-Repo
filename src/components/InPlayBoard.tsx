@@ -1,4 +1,4 @@
-import { DAFABET_SPORT_MARKETS, type DafabetSportKey } from "@/lib/dafabetMarketNormalizer";
+import { DAFABET_SPORT_MARKETS, type DafabetSportKey, type MatchMarketInsight } from "@/lib/dafabetMarketNormalizer";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFeedModel } from "@/lib/liveFeedModel";
 import { buildInPlayPredictions, type InPlayPrediction, type InPlaySignal } from "@/lib/inPlayModel";
@@ -388,6 +388,46 @@ function ExpandableGameRow({
       {/* Expandable Sport-Native Dafabet Markets Drawer */}
       {expanded && (
         <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/95 p-2.5 flex-1 flex flex-col justify-between gap-2">
+          {(insight?.cricketLifecycle || insight?.historicalWinPct) && (
+            <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 text-[10.5px] font-mono">
+              {insight.cricketLifecycle && (
+                <>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                    PRE: {insight.cricketLifecycle.prematch?.side_a ?? "--"} / {insight.cricketLifecycle.prematch?.side_b ?? "--"}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded ${
+                      insight.cricketLifecycle.after_toss
+                        ? "bg-emerald-900/80 text-emerald-200 border border-emerald-600/60 font-bold"
+                        : "bg-slate-800/70 text-slate-500"
+                    }`}
+                  >
+                    TOSS: {insight.cricketLifecycle.after_toss ? `${insight.cricketLifecycle.after_toss.side_a ?? "--"} / ${insight.cricketLifecycle.after_toss.side_b ?? "--"} (${Number(insight.cricketLifecycle.after_toss.shift_a_pct ?? 0) >= 0 ? "+" : ""}${insight.cricketLifecycle.after_toss.shift_a_pct ?? 0}%)` : "PENDING"}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded ${
+                      insight.cricketLifecycle.after_1st_inn
+                        ? "bg-amber-900/80 text-amber-200 border border-amber-600/60 font-bold"
+                        : "bg-slate-800/70 text-slate-500"
+                    }`}
+                  >
+                    1ST INN: {insight.cricketLifecycle.after_1st_inn ? `${insight.cricketLifecycle.after_1st_inn.side_a ?? "--"} / ${insight.cricketLifecycle.after_1st_inn.side_b ?? "--"} (${insight.cricketLifecycle.after_1st_inn.inn1_score ?? ""})` : "PENDING"}
+                  </span>
+                </>
+              )}
+              {insight.historicalWinPct && (
+                <span
+                  className={`ml-auto px-2 py-0.5 rounded font-bold ${
+                    insight.historicalWinPct.total >= 15
+                      ? "bg-emerald-600 text-white"
+                      : "bg-sky-900/90 text-sky-200 border border-sky-700"
+                  }`}
+                >
+                  HIST {insight.historicalWinPct.win_pct}% WIN ({insight.historicalWinPct.wins}/{insight.historicalWinPct.total} @ {insight.historicalWinPct.band})
+                </span>
+              )}
+            </div>
+          )}
           {(() => {
             const spKey = (String(game.sport || "FOOTBALL").toUpperCase() as DafabetSportKey);
             const configuredSpec = DAFABET_SPORT_MARKETS[spKey] || DAFABET_SPORT_MARKETS.ALL;
@@ -641,6 +681,7 @@ export function InPlayBoard({
   configuredMarkets = [],
   scoresLoaded = 0,
   loading = false,
+  marketInsightsByMatch = {},
 }: {
   model: LiveFeedModel;
   inPlayGames?: Array<{
@@ -663,6 +704,7 @@ export function InPlayBoard({
   configuredMarkets?: Array<{ id: string; label: string }>;
   scoresLoaded?: number;
   loading?: boolean;
+  marketInsightsByMatch?: Record<string, MatchMarketInsight>;
 }) {
   const [sport, setSport] = useState<string>("CRICKET");
   const [signal, setSignal] = useState<"ALL" | InPlaySignal>("ALL");

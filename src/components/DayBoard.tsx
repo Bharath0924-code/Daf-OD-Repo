@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { MatchMarketInsight } from "@/lib/dafabetMarketNormalizer";
 import type {
   BoardHealth,
   BoardWindowHours,
@@ -382,6 +383,7 @@ function getSignalTier(pick: DayBoardPick): "PLAY" | "WATCH" | "STOP" {
 
 function UpcomingPickCard({
   pick,
+  insight,
   stake,
   selected,
   layoutMode = "strip",
@@ -389,6 +391,7 @@ function UpcomingPickCard({
   onSelectLine,
 }: {
   pick: DayBoardPick;
+  insight?: MatchMarketInsight;
   stake: number;
   selected: boolean;
   layoutMode?: "strip" | "grid";
