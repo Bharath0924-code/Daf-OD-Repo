@@ -1665,14 +1665,13 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         supabase
           .from("matches")
           .select("id,canonical_match_id,sport,league,home_team,away_team,commence_time,status")
-          .limit(1500),
+          .order("commence_time", { ascending: false })
+          .limit(4000),
         supabase
           .from("match_markets")
-          .select(
-            "canonical_match_id,market_type,line,status,side_a_label,side_a_odds,side_b_label,side_b_odds,draw_label,draw_odds,ht_odds_a,ht_odds_b,ht_odds_draw,clv_pct,winning_side,winning_odds,extra_outcomes,updated_at"
-          )
+          .select("*")
           .order("updated_at", { ascending: false })
-          .limit(2500),
+          .limit(5000),
       ]);
 
       const matchByKey = new Map<string, any>();
