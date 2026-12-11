@@ -3603,11 +3603,15 @@ const latestTickMs = useMemo(() => {
               const hNorm = normTeam(homeTeam);
               const aNorm = normTeam(awayTeam);
 
+              const pairLookupKey = `${hNorm}__${aNorm}`;
               let found: unknown = null;
               if (mid && liveScoreByMatchId.has(mid)) {
                 found = liveScoreByMatchId.get(mid) || null;
               }
-              if (!found && (hNorm || aNorm)) {
+              if (!found && pairLookupKey !== "__" && scoreByPairMap.has(pairLookupKey)) {
+                found = scoreByPairMap.get(pairLookupKey) || null;
+              }
+              if (!found && false) {
                 for (const sc of activeLiveScoresList) {
                   const sh = normTeam(sc.homeTeam);
                   const sa = normTeam(sc.awayTeam);
@@ -3628,6 +3632,14 @@ const latestTickMs = useMemo(() => {
               const meta = extractScoreMeta(found);
               return { clock: meta.clock, score: meta.score };
             };
+
+                        const scoreByPairMap = new Map<string, (typeof activeLiveScoresList)[number]>();
+            for (const sc of activeLiveScoresList) {
+              const pk = `${normTeam(sc.homeTeam)}__${normTeam(sc.awayTeam)}`;
+              if (pk !== "__" && !scoreByPairMap.has(pk)) {
+                scoreByPairMap.set(pk, sc);
+              }
+            }
 
             // 1. Deduplicate liveTrackerItems to 1 entry per unique match (highest edge / best line first)
             const uniqueMatchMap = new Map<string, (typeof liveTrackerItems)[number]>();
@@ -3832,6 +3844,52 @@ const latestTickMs = useMemo(() => {
                 edgePct: Number(item.lf.edge_pct || 0),
                 clock,
                 score,
+              });
+            }
+
+            const existingInPlayMatchIds = new Set(scopedInPlayGames.map((g) => g.matchId));
+            const existingInPlayPairs = new Set(
+              scopedInPlayGames.map((g) => `${normTeam(g.homeTeam)}__${normTeam(g.awayTeam)}`)
+            );
+            const qFilter = searchQuery.trim().toLowerCase();
+
+            for (let idx = 0; idx < activeLiveScoresList.length; idx++) {
+              const sc = activeLiveScoresList[idx];
+              const scRec = sc as unknown as Record<string, unknown>;
+              const pk = `${normTeam(sc.homeTeam)}__${normTeam(sc.awayTeam)}`;
+              if (pk !== "__" && existingInPlayPairs.has(pk)) continue;
+
+              const sp = resolveItemSport(
+                String(scRec.sport ?? ""),
+                sc.leagueName,
+                sc.homeTeam,
+                sc.awayTeam
+              );
+              if (inPlaySport !== "ALL" && sp !== inPlaySport) continue;
+
+              const hay = `${sc.homeTeam} ${sc.awayTeam} ${sc.leagueName}`.toLowerCase();
+              if (qFilter && !hay.includes(qFilter)) continue;
+
+              const meta = extractScoreMeta(sc);
+              const sid = meta.matchId || `${pk}-${idx}`;
+              if (existingInPlayMatchIds.has(sid)) continue;
+              existingInPlayMatchIds.add(sid);
+              if (pk !== "__") existingInPlayPairs.add(pk);
+
+              scopedInPlayGames.push({
+                id: `live-sc-${sid}`,
+                matchId: sid,
+                sport: sp,
+                league: String(sc.leagueName || sp),
+                homeTeam: String(sc.homeTeam || ""),
+                awayTeam: String(sc.awayTeam || ""),
+                lineKey: "",
+                marketTag: "LIVE",
+                odds: 0,
+                point: 0,
+                edgePct: 0,
+                clock: meta.clock || "LIVE",
+                score: meta.score,
               });
             }
 

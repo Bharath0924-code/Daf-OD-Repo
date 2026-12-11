@@ -271,15 +271,47 @@ export async function POST(req: NextRequest) {
         if (item.status === "NS") {
           const groupKey = `${item.id}|${mKey}|${lineVal}`;
           const existingRow = pairedMarketMap.get(groupKey);
-          const outcomes = ((existingRow?.outcomes as Record<string, number>) ?? {});
-          outcomes[m.selection] = m.odds;
+          const prevOutcomes = ((existingRow?.extra_outcomes as Record<string, number>) ?? {});
+          const nextOutcomes: Record<string, number> = { ...prevOutcomes, [String(m.selection)]: Number(m.odds) };
+
+          let sideALabel = (existingRow?.side_a_label as string | null) ?? null;
+          let sideAOdds = (existingRow?.side_a_odds as number | null) ?? null;
+          let sideBLabel = (existingRow?.side_b_label as string | null) ?? null;
+          let sideBOdds = (existingRow?.side_b_odds as number | null) ?? null;
+          let drawLabel = (existingRow?.draw_label as string | null) ?? null;
+          let drawOdds = (existingRow?.draw_odds as number | null) ?? null;
+
+          const selLower = String(m.selection || "").trim().toLowerCase();
+          const oddsNum = Number(m.odds);
+          if (selLower === "draw" || selLower === "x") {
+            drawLabel = String(m.selection);
+            drawOdds = oddsNum;
+          } else if (!sideALabel || sideALabel === String(m.selection)) {
+            sideALabel = String(m.selection);
+            sideAOdds = oddsNum;
+          } else if (!sideBLabel || sideBLabel === String(m.selection)) {
+            sideBLabel = String(m.selection);
+            sideBOdds = oddsNum;
+          }
+
           pairedMarketMap.set(groupKey, {
-            match_id: item.id,
-            sport,
-            market_key: mKey,
+            canonical_match_id: String(item.id),
+            dafabet_market_id: String((m as { marketId?: string }).marketId || `${item.id}:${mKey}:${lineVal}`),
+            period_id: Number((m as { periodId?: number }).periodId ?? 0),
+            market_type: mKey,
+            market_scope: String((m as { marketScope?: string }).marketScope || "FULL_TIME"),
             line: lineVal,
-            outcomes,
+            status: String(item.status),
+            side_a_label: sideALabel,
+            side_a_odds: sideAOdds,
+            side_b_label: sideBLabel,
+            side_b_odds: sideBOdds,
+            draw_label: drawLabel,
+            draw_odds: drawOdds,
+            extra_outcomes: nextOutcomes,
             is_suspended: Boolean(m.isSuspended),
+            seen_count: Number(existingRow?.seen_count ?? 0) + 1,
+            last_seen_at: nowIso,
             updated_at: nowIso,
           });
         } else if (item.status === "LIVE" || item.status === "HT") {
@@ -302,7 +334,7 @@ export async function POST(req: NextRequest) {
     for (const chunk of chunkArray(Array.from(pairedMarketMap.values()).slice(0, 300), 75)) {
       const { error } = await serverSupabase
         .from("match_markets")
-        .upsert(chunk, { onConflict: "match_id,market_key,line" });
+        .upsert(chunk, { onConflict: "dafabet_market_id,period_id,market_scope,line" });
       if (error) {
         console.error("[ingest/sync] match_markets upsert error:", error.message);
         break;
