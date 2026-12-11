@@ -876,6 +876,21 @@ export function DayBoard({
     <div className="space-y-2 font-sans">
       {topSportStrip && <div className="px-1">{topSportStrip}</div>}
       {(() => {
+        const seenConfKeys = new Set<string>();
+        const confBasePre = sportFilteredPre.filter((pk) => {
+          if ((pk.hoursToKickoff ?? 0) > windowHours) return false;
+          const hasHistoricalBacking = pk.sampleSize >= 5 && pk.dataFlag !== "THIN";
+          if (!showWatch && !hasHistoricalBacking && pk.recommendation !== "BACK")
+            return false;
+          const normLine = pk.side
+            .replace(`${pk.home} vs ${pk.away}`, "")
+            .trim();
+          const key = `${pk.home.toLowerCase()}|${pk.away.toLowerCase()}|${normLine.toLowerCase()}|${pk.point ?? ""}|${pk.odds.toFixed(2)}`;
+          if (seenConfKeys.has(key)) return false;
+          seenConfKeys.add(key);
+          return true;
+        });
+
         const seenPickKeys = new Set<string>();
         const dedupedPre = shownPre.filter((pk) => {
           const normLine = pk.side
@@ -993,12 +1008,7 @@ export function DayBoard({
                     const pool =
                       mode === "LIVE" || mode === "LIVE_ACCA"
                         ? livePicks
-                        : sportFilteredPre.filter((item) => {
-                            const h = Number(item.hoursToKickoff ?? 999);
-                            if (Number.isFinite(h) && h > windowHours) return false;
-                            if (!showWatch && getSignalTier(item) === "WATCH") return false;
-                            return true;
-                          });
+                        : confBasePre;
                     const tierCount = pool.filter((p) => p.confidence >= c).length;
                     const active = minConfidence === c;
                     return (
@@ -1067,7 +1077,7 @@ export function DayBoard({
 
                       <button
                         type="button"
-                        onClick={() => setShowAllPicks((v) => !v)}
+                        onClick={() => { setShowAllPicks((v) => { const next = !v; if (next) setPicksCollapsed(false); return next; }); }}
                         className={`px-2.5 py-1 rounded-md text-[10.5px] leading-tight border cursor-pointer transition ${
                           showAllPicks
                             ? "border-indigo-700 dark:border-indigo-400 bg-indigo-600 dark:bg-indigo-500 text-white hover:bg-indigo-700"
@@ -1195,7 +1205,7 @@ export function DayBoard({
                                 <SignalBadge tier="PLAY" />
                                 <div className="flex justify-end">
                                   <span className="px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-900/90 border border-current/20 text-[10px] font-mono font-extrabold tabular-nums shrink-0 text-emerald-800 dark:text-emerald-300">
-                                    {playPicks.length} {playPicks.length === 1 ? "game" : "games"}
+                                    {shownPlay.length < playPicks.length ? `${shownPlay.length}/${playPicks.length}` : playPicks.length} {playPicks.length === 1 ? "game" : "games"}
                                   </span>
                                 </div>
                               </div>
@@ -1233,7 +1243,7 @@ export function DayBoard({
                                 <SignalBadge tier="WATCH" />
                                 <div className="flex justify-end">
                                   <span className="px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-900/90 border border-current/20 text-[10px] font-mono font-extrabold tabular-nums shrink-0 text-orange-900 dark:text-orange-300">
-                                    {watchPicks.length} {watchPicks.length === 1 ? "game" : "games"}
+                                    {shownWatch.length < watchPicks.length ? `${shownWatch.length}/${watchPicks.length}` : watchPicks.length} {watchPicks.length === 1 ? "game" : "games"}
                                   </span>
                                 </div>
                               </div>
@@ -1271,7 +1281,7 @@ export function DayBoard({
                                 <SignalBadge tier="STOP" />
                                 <div className="flex justify-end">
                                   <span className="px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-900/90 border border-current/20 text-[10px] font-mono font-extrabold tabular-nums shrink-0 text-rose-800 dark:text-rose-300">
-                                    {stopPicks.length} {stopPicks.length === 1 ? "game" : "games"}
+                                    {shownStop.length < stopPicks.length ? `${shownStop.length}/${stopPicks.length}` : stopPicks.length} {stopPicks.length === 1 ? "game" : "games"}
                                   </span>
                                 </div>
                               </div>

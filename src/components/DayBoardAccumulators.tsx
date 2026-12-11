@@ -91,7 +91,7 @@ function DeltaChip({ delta }: { delta: number | undefined }) {
           : "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200"
       }`}
     >
-      {up ? "₹" : "₹"} {Math.abs(delta).toFixed(2)}
+      {up ? "▲" : "▼"} {Math.abs(delta).toFixed(2)}
     </span>
   );
 }
@@ -185,15 +185,18 @@ function ReadyMadeCard({
       </ul>
 
       <div className="mt-auto space-y-1.5">
-        <div className="grid grid-cols-3 gap-1.5">
-          <Stat label="Win" value={`${acca.combinedProbPct}%`} sub={`low ${acca.combinedProbLowPct}%`} />
-          <Stat label="Fair" value={`${acca.fairOdds.toFixed(2)}x`} sub={`${acca.legs.length} legs`} />
-          <Stat
-            label="EV"
-            value={`${acca.evPct >= 0 ? "+" : ""}${acca.evPct}%`}
-            sub={`cons. ${acca.evLowPct >= 0 ? "+" : ""}${acca.evLowPct}%`}
-            tone={acca.evPct >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}
-          />
+        <div className="flex items-center justify-between gap-1.5 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/60 px-2 py-1 text-[10px] font-mono whitespace-nowrap">
+          <span className="text-slate-600 dark:text-slate-400">
+            Win <strong className="text-slate-900 dark:text-slate-100">{acca.combinedProbPct < 0.1 ? "<0.1" : acca.combinedProbPct}%</strong>
+          </span>
+          <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
+          <span className="text-slate-600 dark:text-slate-400">
+            Fair <strong className="text-slate-900 dark:text-slate-100">{acca.fairOdds.toLocaleString("en-US", { maximumFractionDigits: 2 })}x</strong> <span className="text-[9px]">({acca.legs.length}L)</span>
+          </span>
+          <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
+          <span className={acca.evPct >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}>
+            EV <strong>{acca.evPct >= 0 ? "+" : ""}{acca.evPct}%</strong> <span className="text-[9px] text-slate-500 dark:text-slate-400">({acca.evLowPct >= 0 ? "+" : ""}{acca.evLowPct}%)</span>
+          </span>
         </div>
         <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
           <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate">
@@ -391,26 +394,26 @@ export function DayBoardAccumulators({
             name="oddsToSlider_target"
           />
 
-          <div className="flex flex-wrap gap-1">
-            {PRESETS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={target === p}
-                onClick={() => setTargetValue(p)}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border cursor-pointer ${
-                  target === p
-                    ? "bg-slate-900 dark:bg-slate-200 text-white dark:text-slate-950 border-slate-900 dark:border-slate-200"
-                    : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                {p.toLocaleString("en-US")}x
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-[10px] font-mono">
+            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1">
+              {PRESETS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={target === p}
+                  onClick={() => setTargetValue(p)}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border whitespace-nowrap cursor-pointer ${
+                    target === p
+                      ? "bg-slate-900 dark:bg-slate-200 text-white dark:text-slate-950 border-slate-900 dark:border-slate-200"
+                      : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {p.toLocaleString("en-US")}x
+                </button>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-[10px] font-mono">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <span className="text-slate-500 dark:text-slate-400">Tol</span>
               {TOLERANCES.map((t) => (
                 <button
@@ -477,7 +480,7 @@ export function DayBoardAccumulators({
                   )}
                 </div>
                 <span className={`text-[10px] font-mono font-bold ${result.reached ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
-                  {result.reached ? "₹ Reached" : "Closest"} ({result.gapPct >= 0 ? "+" : ""}{result.gapPct}% vs {result.targetOdds.toLocaleString("en-US")}x)
+                  {result.reached ? "✓ Reached" : "Closest"} ({result.gapPct >= 0 ? "+" : ""}{result.gapPct}% vs {result.targetOdds.toLocaleString("en-US")}x)
                 </span>
               </div>
 
@@ -499,7 +502,7 @@ export function DayBoardAccumulators({
                           <div className="text-[10.5px] font-bold text-slate-900 dark:text-slate-100 truncate">{l.fixture}</div>
                           <div className="text-[9.5px] font-mono text-slate-500 dark:text-slate-400 truncate">
                             {l.league} · {l.kickoffLabel}
-                            {l.ageMinutes !== null ? ` ? ${l.ageMinutes}m` : ` · n=${l.sampleSize}`}
+                            {l.ageMinutes !== null ? ` · ${l.ageMinutes}m` : ` · n=${l.sampleSize}`}
                           </div>
                         </button>
                       </div>
@@ -537,29 +540,22 @@ export function DayBoardAccumulators({
                 })}
               </ul>
 
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/60 px-2.5 py-1.5 text-[11px]">
-                <Stat
-                  label="Win prob"
-                  value={`${acca.combinedProbPct < 0.1 ? "<0.1" : acca.combinedProbPct}%`}
-                  sub={`1 in ${acca.hitOneIn.toLocaleString("en-US")}`}
-                />
+              <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/60 px-2.5 py-1.5 text-[10.5px] font-mono whitespace-nowrap">
+                <span className="text-slate-600 dark:text-slate-400">
+                  Win <strong className="text-slate-900 dark:text-slate-100">{acca.combinedProbPct < 0.1 ? "<0.1" : acca.combinedProbPct}%</strong> <span className="text-[9.5px]">(1/{acca.hitOneIn.toLocaleString("en-US")})</span>
+                </span>
                 <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
-                <Stat
-                  label="Fair vs Slip"
-                  value={`${acca.fairOdds.toLocaleString("en-US", { maximumFractionDigits: 1 })}x`}
-                  sub={`slip ${acca.combinedOdds.toLocaleString("en-US", { maximumFractionDigits: 1 })}x`}
-                />
+                <span className="text-slate-600 dark:text-slate-400">
+                  Fair <strong className="text-slate-900 dark:text-slate-100">{acca.fairOdds.toLocaleString("en-US", { maximumFractionDigits: 1 })}x</strong> <span className="text-[9.5px]">vs {acca.combinedOdds.toLocaleString("en-US", { maximumFractionDigits: 1 })}x</span>
+                </span>
                 <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
-                <Stat
-                  label="EV"
-                  value={`${acca.evPct >= 0 ? "+" : ""}${acca.evPct}%`}
-                  sub={`cons. ${acca.evLowPct >= 0 ? "+" : ""}${acca.evLowPct}%`}
-                  tone={acca.evPct >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}
-                />
+                <span className={acca.evPct >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}>
+                  EV <strong>{acca.evPct >= 0 ? "+" : ""}{acca.evPct}%</strong> <span className="text-[9.5px] text-slate-500 dark:text-slate-400">({acca.evLowPct >= 0 ? "+" : ""}{acca.evLowPct}%)</span>
+                </span>
                 <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <div className="flex items-center gap-1">
                   <label className="text-[9.5px] uppercase text-slate-500 dark:text-slate-400" htmlFor="acca-stake">
-                    Stake (₹)
+                    Stake
                   </label>
                   <input
                     id="acca-stake"
@@ -567,12 +563,11 @@ export function DayBoardAccumulators({
                     min={0}
                     value={stakeText}
                     onChange={(e) => setStakeText(e.target.value)}
-                    className="block w-12 bg-transparent text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums"
+                    className="w-12 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1 py-0.5 text-[10.5px] font-bold text-slate-900 dark:text-slate-100 tabular-nums"
                   />
-                <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
-                  <div className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">
-                    ret {formatInr(stake * acca.combinedOdds)}
-                  </div>
+                  <span className="text-slate-600 dark:text-slate-300 font-bold">
+                    &rarr; {formatInr(stake * acca.combinedOdds)}
+                  </span>
                 </div>
               </div>
 
@@ -626,7 +621,7 @@ export function DayBoardAccumulators({
               <div className="flex items-center gap-1.5">
                 <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-mono font-extrabold tracking-wider uppercase">ACCA #2</span>
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  {readyMade.length > 0 ? `${readyMade[0].combinedOdds.toFixed(2)}x ? ${readyMade[0].legs.length} legs` : "Secondary Slot"}
+                  {readyMade.length > 0 ? `${readyMade[0].combinedOdds.toFixed(2)}x · ${readyMade[0].legs.length} legs` : "Secondary Slot"}
                 </span>
               </div>
               <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
