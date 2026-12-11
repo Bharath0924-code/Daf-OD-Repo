@@ -903,7 +903,7 @@ export function InPlayBoard({
         <div className="xl:col-span-9 space-y-3">
           {/* 1st Row: Sport Strip (larger, primary font) + 2nd Row: Smaller Filter/Action Controls */}
           <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700/80 p-3 space-y-2.5 shadow-2xs">
-            <div className="flex items-center gap-2 flex-nowrap overflow-x-auto whitespace-nowrap font-sans">
+            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 w-full font-sans">
               {(sportCounts["ALL"] ?? 0) === 0 ? (
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs">
                   <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
