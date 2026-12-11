@@ -174,7 +174,7 @@ def collect_live_rows_from_runner(fetched_at: str) -> Tuple[List[Dict[str, Any]]
     from dafabet_feed_client import get_dafabet_urls
 
     urls = get_dafabet_urls("live") or [
-        "https://sports.playveer.com/in/live/sport/240-FOOT"
+        "https://sports.indiaplayzone.com/in/live/sport/240-FOOT"
     ]
     proxy = os.getenv("DAFABET_PROXY")
 

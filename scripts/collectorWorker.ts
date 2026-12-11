@@ -37,6 +37,19 @@ function acquireSingleWorkerLock(): void {
 
 acquireSingleWorkerLock();
 
+// Load .env.local / .env for standalone tsx execution
+for (const envFile of [".env.local", ".env"]) {
+  const envPath = path.join(process.cwd(), envFile);
+  if (fs.existsSync(envPath)) {
+    for (const raw of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+      const m = raw.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+      }
+    }
+  }
+}
+
 const INGEST_ENDPOINT = process.env.OVRLINE_INGEST_URL || "http://localhost:3000/api/ingest/sync";
 const INGEST_SECRET = process.env.INGEST_SECRET || "";
 
@@ -47,22 +60,22 @@ interface PlayveerFeedConfig {
 }
 
 const PLAYVEER_FEEDS: PlayveerFeedConfig[] = [
-  { url: "https://sports.playveer.com/in/sports/240-FOOT", sport: "football", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/240-FOOT", sport: "football", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/215-CRIC", sport: "cricket", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/215-CRIC", sport: "cricket", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/227-BASK", sport: "basketball", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/227-BASK", sport: "basketball", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/239-TENN", sport: "tennis", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/239-TENN", sport: "tennis", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/1200-VOLL", sport: "volleyball", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/1200-VOLL", sport: "volleyball", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/2100-ICEH", sport: "ice_hockey", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/2100-ICEH", sport: "ice_hockey", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/1900-TABL", sport: "table_tennis", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/1900-TABL", sport: "table_tennis", mode: "LIVE" },
-  { url: "https://sports.playveer.com/in/sports/5000-BADM", sport: "badminton", mode: "NS" },
-  { url: "https://sports.playveer.com/in/live/sport/5000-BADM", sport: "badminton", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/240-FOOT", sport: "football", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/240-FOOT", sport: "football", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/215-CRIC", sport: "cricket", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/215-CRIC", sport: "cricket", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/227-BASK", sport: "basketball", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/227-BASK", sport: "basketball", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/239-TENN", sport: "tennis", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/239-TENN", sport: "tennis", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/1200-VOLL", sport: "volleyball", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/1200-VOLL", sport: "volleyball", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/2100-ICEH", sport: "ice_hockey", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/2100-ICEH", sport: "ice_hockey", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/1900-TABL", sport: "table_tennis", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/1900-TABL", sport: "table_tennis", mode: "LIVE" },
+  { url: "https://sports.indiaplayzone.com/in/sports/5000-BADM", sport: "badminton", mode: "NS" },
+  { url: "https://sports.indiaplayzone.com/in/live/sport/5000-BADM", sport: "badminton", mode: "LIVE" },
 ];
 
 interface NormalizedIngestMatch {

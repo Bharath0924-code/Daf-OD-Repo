@@ -30,7 +30,7 @@ def run_step(script_name: str) -> bool:
             cwd=str(BASE_DIR),
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=360,
         )
         if proc.returncode == 0:
             log(f"{script_name} completed.")

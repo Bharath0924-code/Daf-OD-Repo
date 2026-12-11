@@ -49,7 +49,7 @@ function inferSportFromUrl(rawUrl: string, fallbackIndex: number): DafabetSportK
 function getAllowedHosts(): Set<string> {
   const raw =
     process.env.DAFABET_ALLOWED_HOSTS ||
-    "sports.playveer.com,www.dafabet.com,sports.dafabet.com";
+    "sports.indiaplayzone.com,sports.playveer.com,www.dafabet.com,sports.dafabet.com";
   return new Set(
     raw
       .split(",")
