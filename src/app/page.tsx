@@ -4241,6 +4241,7 @@ const latestTickMs = useMemo(() => {
                         key={opt.id}
                         type="button"
                         onClick={() => {
+                          setInPlaySport(opt.id);
                           setSelectedSport(opt.id);
                           setSelectedMarket("ALL");
                           setActiveRunningGameId(null);

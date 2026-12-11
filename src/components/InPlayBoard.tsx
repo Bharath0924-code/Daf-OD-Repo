@@ -2,6 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFeedModel } from "@/lib/liveFeedModel";
 import { buildInPlayPredictions, type InPlayPrediction, type InPlaySignal } from "@/lib/inPlayModel";
 
+function normalizeBoardSport(raw?: string): string {
+  const s = String(raw || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (s === "SOCCER" || s === "EFOOTBALL" || s === "FUTSAL") return "FOOTBALL";
+  if (s === "ICEHOCKEY" || s === "HOCKEY") return "ICE_HOCKEY";
+  if (s === "TABLETENNIS" || s === "PING_PONG") return "TABLE_TENNIS";
+  if (s === "CRICKET_T20" || s === "ODI" || s === "TEST_CRICKET") return "CRICKET";
+  return s;
+}
+
 const REQUIRED_SPORTS: Array<{ id: string; label: string }> = [
   { id: "CRICKET", label: "Cricket" },
   { id: "FOOTBALL", label: "Football" },
@@ -619,16 +628,16 @@ export function InPlayBoard({
   const loggedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const upper = String(selectedSport || "").toUpperCase();
-    if (REQUIRED_SPORT_SET.has(upper)) {
+    const upper = normalizeBoardSport(selectedSport);
+    if (upper === "ALL" || REQUIRED_SPORT_SET.has(upper)) {
       setSport(upper);
     }
   }, [selectedSport]);
 
   const all = useMemo(() => {
-    const base = buildInPlayPredictions(model.games).filter((p) =>
-      REQUIRED_SPORT_SET.has(String(p.sport || "").toUpperCase())
-    );
+    const base = buildInPlayPredictions(model.games)
+      .map((p) => ({ ...p, sport: normalizeBoardSport(p.sport) }))
+      .filter((p) => REQUIRED_SPORT_SET.has(p.sport));
     const normPair = (h: string, a: string) =>
       `${cleanDisplayText(h).toLowerCase()}|${cleanDisplayText(a).toLowerCase()}`;
     const seenKeys = new Set(
@@ -637,10 +646,11 @@ export function InPlayBoard({
     const extra: InPlayPrediction[] = [];
 
     for (const g of inPlayGames) {
-      const sp = String(g.sport || "").toUpperCase();
+      const sp = normalizeBoardSport(g.sport);
       if (!REQUIRED_SPORT_SET.has(sp)) continue;
       const gid = String(g.matchId || g.id);
-      if (!gid || !Number.isFinite(g.odds) || g.odds <= 1.01) continue;
+      if (!gid) continue;
+      const hasValidOdds = Number.isFinite(g.odds) && g.odds > 1.01;
 
       const rawLabel = cleanDisplayText(g.marketTag || g.lineKey);
       const sideFromLabel: "Over" | "Under" = /under/i.test(rawLabel) ? "Under" : "Over";
@@ -655,14 +665,15 @@ export function InPlayBoard({
       if (seenKeys.has(dedupKey)) continue;
       seenKeys.add(dedupKey);
 
-      const mktPct = Number(((1 / g.odds) * 100).toFixed(1));
+      const safeOdds = hasValidOdds ? g.odds : 0;
+      const mktPct = hasValidOdds ? Number(((1 / g.odds) * 100).toFixed(1)) : null;
       const edge = Number.isFinite(g.edgePct) ? Number(g.edgePct.toFixed(1)) : 0;
-      const prob = Number(Math.min(95, Math.max(5, mktPct + edge)).toFixed(1));
-      const ev = Number((((prob / 100) * g.odds - 1) * 100).toFixed(1));
-      const sig: InPlaySignal = edge >= 3 && ev >= 3 ? "ENTER" : edge <= -3 ? "AVOID" : "WAIT";
+      const prob = mktPct !== null ? Number(Math.min(95, Math.max(5, mktPct + edge)).toFixed(1)) : null;
+      const ev = hasValidOdds && prob !== null ? Number((((prob / 100) * g.odds - 1) * 100).toFixed(1)) : null;
+      const sig: InPlaySignal = hasValidOdds && edge >= 3 && (ev ?? 0) >= 3 ? "ENTER" : hasValidOdds && edge <= -3 ? "AVOID" : "WAIT";
 
       extra.push({
-        id: `${gid}|${label}|${g.odds}`,
+        id: `${gid}|${label}|${safeOdds}`,
         gameId: gid,
         sport: sp,
         league: g.league || "",
@@ -675,7 +686,7 @@ export function InPlayBoard({
         label,
         side: sideFromLabel,
         point: Number.isFinite(g.point) ? g.point : null,
-        odds: g.odds,
+        odds: safeOdds,
         fromOdds: null,
         movePct: null,
         ageSec: 15,
@@ -704,7 +715,8 @@ export function InPlayBoard({
   }, [model.games, inPlayGames]);
 
   const sportItems = useMemo(() => {
-    return all.filter((p) => String(p.sport || "").toUpperCase() === sport);
+    if (sport === "ALL") return all;
+    return all.filter((p) => normalizeBoardSport(p.sport) === sport);
   }, [all, sport]);
 
   const liveOnlyItems = useMemo(() => {
@@ -722,19 +734,21 @@ export function InPlayBoard({
       set.add(String(p.gameId || `${p.home}__${p.away}`));
       gamesBySport.set(sp, set);
     }
+    let totalGames = 0;
     for (const req of REQUIRED_SPORTS) {
-      c[req.id] = gamesBySport.get(req.id)?.size ?? 0;
+      const sz = gamesBySport.get(req.id)?.size ?? 0;
+      c[req.id] = sz;
+      totalGames += sz;
     }
+    c["ALL"] = totalGames;
     return c;
-  }, [all]);
+  }, [liveOnlyItems]);
 
   useEffect(() => {
+    if ((sportCounts["ALL"] ?? 0) === 0) return;
     const activeCount = sportCounts[sport] ?? 0;
     if (activeCount === 0) {
-      const firstLive = REQUIRED_SPORTS.find((s) => (sportCounts[s.id] ?? 0) > 0);
-      if (firstLive && firstLive.id !== sport) {
-        setSport(firstLive.id);
-      }
+      setSport("ALL");
     }
   }, [sportCounts, sport]);
 
@@ -890,7 +904,7 @@ export function InPlayBoard({
           {/* 1st Row: Sport Strip (larger, primary font) + 2nd Row: Smaller Filter/Action Controls */}
           <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700/80 p-3 space-y-2.5 shadow-2xs">
             <div className="flex items-center gap-2 flex-nowrap overflow-x-auto whitespace-nowrap font-sans">
-              {REQUIRED_SPORTS.filter((sp) => (sportCounts[sp.id] ?? 0) > 0).length === 0 ? (
+              {(sportCounts["ALL"] ?? 0) === 0 ? (
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs">
                   <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-85" />
@@ -901,7 +915,9 @@ export function InPlayBoard({
                   </span>
                 </span>
               ) : null}
-              {REQUIRED_SPORTS.filter((sp) => (sportCounts[sp.id] ?? 0) > 0).map((sp) => {
+              {[{ id: "ALL", label: "All Sports" }, ...REQUIRED_SPORTS]
+                .filter((sp) => (sportCounts[sp.id] ?? 0) > 0)
+                .map((sp) => {
                 const active = sport === sp.id;
                 const count = sportCounts[sp.id] ?? 0;
                 const icon = SPORT_ICONS[sp.id] ?? "🏅";
