@@ -235,12 +235,14 @@ function buildDafabetInPlayUrl(sport: string, gameId: string, leagueTitle?: stri
 }
 
 function ExpandableGameRow({
+  insight,
   game,
   expanded,
   onToggleExpand,
   pinned,
   onPin,
 }: {
+  insight?: MatchMarketInsight;
   game: GroupedGame;
   expanded: boolean;
   onToggleExpand: () => void;
@@ -1201,6 +1203,7 @@ export function InPlayBoard({
             <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-3">
               {groupedGames.map((g) => (
                 <ExpandableGameRow
+              insight={marketInsightsByMatch[g.gameId] ?? marketInsightsByMatch[`${g.homeTeam.toLowerCase().replace(/[^a-z0-9]+/g, "")}__${g.awayTeam.toLowerCase().replace(/[^a-z0-9]+/g, "")}`]}
                   key={g.gameId}
                   game={g}
                   expanded={expandedGameIds.has(g.gameId)}

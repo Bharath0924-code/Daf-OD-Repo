@@ -704,6 +704,7 @@ type BoardMode = "UPCOMING" | "LIVE" | "PRE_ACCA" | "LIVE_ACCA";
 type SortKey = "CONF" | "EV_LCB" | "KICKOFF";
 
 export function DayBoard({
+  marketInsightsByMatch = {},
   prePicks,
   livePicks,
   selectedSport,
@@ -719,6 +720,7 @@ export function DayBoard({
   nextSyncSeconds,
   loading = false,
 }: {
+  marketInsightsByMatch?: Record<string, MatchMarketInsight>;
   prePicks: DayBoardPick[];
   livePicks: LiveBoardPick[];
   selectedSport: string;
