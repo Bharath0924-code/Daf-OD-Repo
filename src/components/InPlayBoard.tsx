@@ -911,7 +911,7 @@ export function InPlayBoard({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSport(sp.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-sans text-[13px] font-semibold tracking-tight transition-all cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-sans text-[11.5px] font-semibold tracking-tight whitespace-nowrap transition-all cursor-pointer ${
                       active
                         ? "bg-emerald-700 text-white shadow-xs"
                         : "bg-neutral-100 dark:bg-slate-800 text-neutral-800 dark:text-slate-200 hover:bg-neutral-200 dark:hover:bg-slate-700"
@@ -928,7 +928,7 @@ export function InPlayBoard({
             </div>
 
             {/* 2nd Row: Single-line flex layout so Signal pills never wrap awkwardly */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-200 dark:border-slate-800 text-[11px] font-sans">
+            <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5 pt-1.5 border-t border-neutral-200 dark:border-slate-800 text-[10.5px] font-sans">
               {/* Part 1 (Left): Semantic Signal Tabs (All=Dark Blue, ENTER=Green, WAIT=Orange, AVOID=Red, STALE=Slate) */}
               <div className="inline-flex items-center whitespace-nowrap rounded-lg border border-neutral-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 p-0.5 divide-x divide-neutral-300 dark:divide-slate-800 shrink-0">
                 {SIGNALS.map((s) => {
@@ -959,7 +959,7 @@ export function InPlayBoard({
                       type="button"
                       aria-pressed={isActive}
                       onClick={() => setSignal(s)}
-                      className={`h-7 px-2.5 text-[12px] leading-none inline-flex items-center first:rounded-l-md last:rounded-r-md font-semibold transition-colors cursor-pointer ${toneClass}`}
+                      className={`h-6 px-2 text-[10.5px] leading-none inline-flex items-center first:rounded-l-md last:rounded-r-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${toneClass}`}
                     >
                       {s === "ALL" ? `All signals (${sportItems.length})` : `${s} ${counts[s]}`}
                     </button>
@@ -972,7 +972,7 @@ export function InPlayBoard({
                 <button
                   type="button"
                   onClick={() => setTierFilter("ALL")}
-                  className={`px-2.5 py-1 rounded-l-md font-semibold transition-colors cursor-pointer shrink-0 ${
+                  className={`px-2 py-0.5 rounded-l-md font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                     tierFilter === "ALL"
                       ? "bg-slate-800 dark:bg-slate-700 text-white shadow-2xs"
                       : "text-slate-800 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800"
@@ -983,7 +983,7 @@ export function InPlayBoard({
                 <button
                   type="button"
                   onClick={() => setTierFilter("STRONG")}
-                  className={`px-2.5 py-1 font-semibold transition-colors cursor-pointer shrink-0 ${
+                  className={`px-2 py-0.5 font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                     tierFilter === "STRONG"
                       ? "bg-emerald-600 text-white shadow-2xs"
                       : "text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
@@ -1011,20 +1011,20 @@ export function InPlayBoard({
                     <button
                       type="button"
                       onClick={() => expandOrCollapseAll(true)}
-                      className="px-2.5 py-1 rounded-l-md font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                      className="px-2 py-0.5 rounded-l-md font-semibold whitespace-nowrap text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                     >
                       Expand All
                     </button>
                     <button
                       type="button"
                       onClick={() => expandOrCollapseAll(false)}
-                      className="px-2.5 py-1 font-semibold text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                      className="px-2 py-0.5 font-semibold whitespace-nowrap text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                     >
                       Collapse All
                     </button>
                   </>
                 )}
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-r-md bg-white dark:bg-slate-900 text-neutral-700 dark:text-slate-300 font-medium shrink-0">
+                <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-r-md bg-white dark:bg-slate-900 text-neutral-700 dark:text-slate-300 font-medium whitespace-nowrap shrink-0">
                   <span>Sort</span>
                   <select
                     value={sort}
