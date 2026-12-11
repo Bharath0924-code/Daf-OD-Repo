@@ -144,6 +144,16 @@ export async function GET(req: NextRequest) {
       health: {
         lastIngestAt: latestIngestAt,
         stale,
+        hasServiceRoleKey: Boolean(
+          process.env.SUPABASE_SERVICE_ROLE_KEY ||
+            process.env.SUPABASE_SERVICE_KEY ||
+            process.env.SUPABASE_SECRET_KEY
+        ),
+        errors: {
+          matches: matchesRes.error?.message ?? null,
+          markets: marketsRes.error?.message ?? null,
+          predictions: predsRes.error?.message ?? null,
+        },
         stages: stageHealth,
       },
       matches: view === "inplay" && !matchId && sportParam === "ALL" ? [] : filteredMatches,
