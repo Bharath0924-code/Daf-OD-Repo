@@ -763,7 +763,7 @@ export function InPlayBoard({
   loading?: boolean;
   marketInsightsByMatch?: Record<string, MatchMarketInsight>;
 }) {
-  const [sport, setSport] = useState<string>("CRICKET");
+  const [sport, setSport] = useState<string>("NONE");
   const [signal, setSignal] = useState<"ALL" | InPlaySignal>("ALL");
   const [tierFilter, setTierFilter] = useState<"ALL" | "STRONG" | "NORMAL">("ALL");
   const [q, setQ] = useState("");
@@ -776,13 +776,13 @@ export function InPlayBoard({
 
   useEffect(() => {
     const upper = normalizeBoardSport(selectedSport);
-    if (upper === "ALL" || REQUIRED_SPORT_SET.has(upper)) {
+    if (REQUIRED_SPORT_SET.has(upper)) {
       setSport(upper);
     }
   }, [selectedSport]);
 
   const all = useMemo(() => {
-    const base = buildInPlayPredictions(model.games)
+    const base: InPlayPrediction[] = ([] as InPlayPrediction[])
       .map((p) => ({ ...p, sport: normalizeBoardSport(p.sport) }))
       .filter(
         (p) =>
@@ -911,11 +911,10 @@ export function InPlayBoard({
   }, [liveOnlyItems]);
 
   useEffect(() => {
-    if ((sportCounts["ALL"] ?? 0) === 0) return;
+    if (sport === "NONE" || (sportCounts["ALL"] ?? 0) === 0) return;
     const activeCount = sportCounts[sport] ?? 0;
     if (activeCount === 0 && sport !== "ALL") {
-      const firstPopulated = REQUIRED_SPORTS.find((r) => (sportCounts[r.id] ?? 0) > 0);
-      if (firstPopulated) setSport(firstPopulated.id);
+      setSport("NONE");
     }
   }, [sportCounts, sport]);
 
@@ -1085,7 +1084,7 @@ export function InPlayBoard({
                   </span>
                 </span>
               ) : null}
-              {[{ id: "ALL", label: "ALL" }, ...REQUIRED_SPORTS]
+              {REQUIRED_SPORTS
                 .filter((sp) => (sportCounts[sp.id] ?? 0) > 0)
                 .map((sp) => {
                 const active = sport === sp.id;

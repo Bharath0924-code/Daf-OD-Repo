@@ -4158,11 +4158,11 @@ const latestTickMs = useMemo(() => {
             );
 
       if (activeTab === "IN_PLAY") {
-        const inPlayDesktopModel = buildDesktopLiveFeedModel(allFeatures, nowMs || Date.now());
+        const emptyLiveModel = { games: [], generatedAt: nowMs || Date.now() } as unknown as ReturnType<typeof buildDesktopLiveFeedModel>;
         return (
           <div className="mt-2">
             <InPlayBoard
-              model={inPlayDesktopModel}
+              model={emptyLiveModel}
               inPlayGames={scopedInPlayGames}
               selectedSport={inPlaySport}
               selectedMarket={selectedMarket}
