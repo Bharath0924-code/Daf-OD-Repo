@@ -1596,14 +1596,8 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   }
 
   const fetchingMarketRef = useRef(false);
-  const slowTablesCacheRef = useRef<{
-    at: number;
-    resultRows: any;
-    gradedRows: any;
-  } | null>(null);
 
   async function fetchMarketData() {
-    if (!supabase) return;
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     if (fetchingMarketRef.current) return;
     fetchingMarketRef.current = true;
@@ -1616,86 +1610,28 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
         .catch(() => ({ matches: [], markets: [] }));
 
-      const SLOW_CACHE_TTL_MS = 180_000;
-      const nowMs = Date.now();
-      const useSlowCache =
-        slowTablesCacheRef.current && nowMs - slowTablesCacheRef.current.at < SLOW_CACHE_TTL_MS;
+      const emptyRes = { data: [], error: null };
+      const snapshotPromise: Promise<{
+        tickRows?: any;
+        resultRows?: any;
+        gradedRows?: any;
+        liveTickRows?: any;
+        livePredRows?: any;
+      }> = fetch("/api/market-snapshot")
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({}));
 
-      const [
-        tickRows,
-        resultRows,
-        gradedRows,
-        liveTickRows,
-        livePredRows,
-        matchRowsRes,
-        marketRowsRes,
-      ] = await Promise.all([
-        fetchAllRows<any>(
-          (from, to) =>
-            supabase
-              .from("prematch_totals")
-              .select(
-                "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
-              )
-              .eq("bookmaker", "Dafabet")
-              .order("fetched_at", { ascending: false })
-              .range(from, to),
-          { pageSize: 400, maxRows: 400 }
-        ),
-        useSlowCache
-          ? Promise.resolve(slowTablesCacheRef.current!.resultRows)
-          : supabase
-              .from("prematch_results")
-              .select("match_id,home_goals,away_goals,total_goals")
-              .limit(1000),
-        useSlowCache
-          ? Promise.resolve(slowTablesCacheRef.current!.gradedRows)
-          : (async () => {
-              const extended = await supabase
-                .from("graded_line_outcomes")
-                .select(
-                  "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds,open_odds,closing_odds"
-                )
-                .limit(1500);
-              if (!extended.error) return extended;
-              return await supabase
-                .from("graded_line_outcomes")
-                .select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds")
-                .limit(1500);
-            })(),
-        fetchAllRows<any>(
-          (from, to) =>
-            supabase
-              .from("live_totals_ticks")
-              .select(
-                "match_id,sport,home_team,away_team,commence_time,match_minute,current_home_goals,current_away_goals,bookmaker,outcome_name,point,odds,fetched_at"
-              )
-              .order("fetched_at", { ascending: false })
-              .range(from, to),
-          { pageSize: 300, maxRows: 300 }
-        ),
-        fetchAllRows<any>(
-          (from, to) =>
-            supabase
-              .from("live_predictions")
-              .select(
-                "match_id,point,outcome_name,predicted_win_pct,fair_odds,edge_pct,prematch_move_pct,signal_tag,updated_at"
-              )
-              .order("updated_at", { ascending: false })
-              .range(from, to),
-          { pageSize: 500, maxRows: 500 }
-        ),
+      const [snap, matchRowsRes, marketRowsRes] = await Promise.all([
+        snapshotPromise,
         terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.matches) ? d.matches : [] })),
         terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] })),
       ]);
 
-      if (!useSlowCache) {
-        slowTablesCacheRef.current = {
-          at: Date.now(),
-          resultRows,
-          gradedRows,
-        };
-      }
+      const tickRows = snap.tickRows ?? emptyRes;
+      const resultRows = snap.resultRows ?? emptyRes;
+      const gradedRows = snap.gradedRows ?? emptyRes;
+      const liveTickRows = snap.liveTickRows ?? emptyRes;
+      const livePredRows = snap.livePredRows ?? emptyRes;
 
       const normSlug = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
       const matchByKey = new Map<string, any>();
