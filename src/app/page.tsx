@@ -1601,16 +1601,17 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     if (fetchingMarketRef.current) return;
     fetchingMarketRef.current = true;
-    setLoadingData(true);
+    if (totalMatchCount === 0) setLoadingData(true);
     try {
       const feedSport = String(selectedSport !== "ALL" ? selectedSport : inPlaySport || "ALL").toUpperCase();
+      const emptyRes = { data: [], error: null };
+
       const terminalFeedPromise: Promise<{ matches?: any[]; markets?: any[] }> = fetch(
         `/api/terminal-feed?view=all&sport=${encodeURIComponent(feedSport)}`
       )
         .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
         .catch(() => ({ matches: [], markets: [] }));
 
-      const emptyRes = { data: [], error: null };
       const snapshotPromise: Promise<{
         tickRows?: any;
         resultRows?: any;
@@ -1654,151 +1655,78 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         }
       }
 
-      const nextInsightsMap: Record<string, MatchMarketInsight> = {};
-      const marketPrematchTicks: RawTick[] = [];
-      const marketLiveTicks: LiveRawTick[] = [];
-
-      for (const mkt of (marketRowsRes as any)?.data ?? []) {
-        const canonId = String(mkt?.canonical_match_id || "");
-        let matchInfo = matchByKey.get(canonId);
-        if (!matchInfo && canonId.includes("__")) {
-          const parts = canonId.split("__");
-          if (parts.length >= 3) {
-            const hSlug = normSlug(parts[1]);
-            const aSlug = normSlug(parts[2]);
-            matchInfo = matchByKey.get(`pair:${hSlug}__${aSlug}`) ?? matchByKey.get(`pair:${[hSlug, aSlug].sort().join("__")}`);
-            if (!matchInfo && hSlug && aSlug) {
-              const toTitle = (raw: string) => raw.replace(/_/g, " ").replace(/\w/g, (c) => c.toUpperCase());
-              matchInfo = {
-                id: canonId,
-                sport: parts[0],
-                league: "",
-                home_team: toTitle(parts[1]),
-                away_team: toTitle(parts[2]),
-                kickoff_at: parts[3] ? `${parts[3]}T00:00:00Z` : String(mkt?.updated_at || new Date().toISOString()),
-                status: ["LIVE", "IN_PLAY", "HT"].includes(String(mkt?.status || "").toUpperCase()) ? String(mkt?.status).toUpperCase() : "NS",
-              };
-            }
-          }
-        }
-        if (!matchInfo) continue;
-        if (isSrlMatch({ sport: matchInfo.sport, league: matchInfo.league, homeTeam: matchInfo.home_team, awayTeam: matchInfo.away_team })) continue;
-
-        const mType = String(mkt?.market_type || "MARKET").toUpperCase();
-        if (mType === "CR_WDW_MATCH" || mType === "IH_WDW_REGULAR") continue;
-        const lineNum = Number(mkt?.line ?? 0);
-        const fetchedAt = String(mkt?.updated_at || new Date().toISOString());
-        const commence = String(matchInfo?.kickoff_at || matchInfo?.commence_time || fetchedAt);
-        const homeTeam = String(matchInfo?.home_team || "");
-        const awayTeam = String(matchInfo?.away_team || "");
-        const sportVal = matchInfo?.sport ? String(matchInfo.sport) : null;
-        const st = String(matchInfo?.status || mkt?.status || "NS").toUpperCase();
-        const isLiveMatch = st === "LIVE" || st === "HT" || st === "IN_PLAY";
-
-        const pairs: Array<{ label: string | null | undefined; odds: unknown }> = [
-          { label: mkt?.side_a_label, odds: mkt?.side_a_odds },
-          { label: mkt?.side_b_label, odds: mkt?.side_b_odds },
-          { label: mkt?.draw_label, odds: mkt?.draw_odds },
-        ];
-        if (mkt?.extra_outcomes && typeof mkt.extra_outcomes === "object") {
-          const eo = mkt.extra_outcomes as Record<string, unknown>;
-          const pairKey = `${homeTeam.toLowerCase().replace(/[^a-z0-9]+/g, "")}__${awayTeam.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
-          const existingInsight = nextInsightsMap[canonId] ?? (pairKey !== "__" ? nextInsightsMap[pairKey] : undefined) ?? {};
-          const updatedInsight: MatchMarketInsight = {
-            ...existingInsight,
-            marketLabel: getDafabetMarketLabel(mType),
-            ...(eo._cricket_lifecycle ? { cricketLifecycle: eo._cricket_lifecycle as MatchMarketInsight["cricketLifecycle"] } : {}),
-            ...(eo._historical_win_pct ? { historicalWinPct: eo._historical_win_pct as MatchMarketInsight["historicalWinPct"] } : {}),
-          };
-          if (eo._cricket_lifecycle || eo._historical_win_pct) {
-            nextInsightsMap[canonId] = updatedInsight;
-            if (pairKey !== "__") nextInsightsMap[pairKey] = updatedInsight;
-          }
-
-          for (const [k, v] of Object.entries(eo)) {
-            if (k.startsWith("_")) continue;
-            if (v && typeof v === "object" && !Array.isArray(v)) {
-              const slot = v as { over?: unknown; under?: unknown };
-              if (slot.over !== undefined) pairs.push({ label: `Over ${k}`, odds: slot.over });
-              if (slot.under !== undefined) pairs.push({ label: `Under ${k}`, odds: slot.under });
-            } else {
-              pairs.push({ label: k, odds: v });
-            }
-          }
-        }
-
-        const isOuMkt = ALL_OVER_UNDER_MARKET_KEYS.has(mType) || mType.startsWith("OU_");
-        const isPrimaryH2h =
-          mType === "HEAD_TO_HEAD_MATCH" ||
-          mType === "MATCH_WINNER" ||
-          mType.endsWith("_H2H_MATCH") ||
-          mType.endsWith("_H2H_REGULAR") ||
-          mType.endsWith("_WDW_REGULAR") ||
-          mType === "1X2";
-        const prettyMkt = getDafabetMarketLabel(mType);
-
-        for (const pItem of pairs) {
-          const label = String(pItem.label || "").trim();
-          const oddsVal = Number(pItem.odds);
-          if (!label || !Number.isFinite(oddsVal) || oddsVal <= 1) continue;
-
-          const outcomeName =
-            isPrimaryH2h || isOuMkt
-              ? label
-              : `${prettyMkt}: ${label}`;
-
-          if (isLiveMatch) {
-            marketLiveTicks.push({
-              match_id: canonId,
-              sport: sportVal,
-              home_team: homeTeam,
-              away_team: awayTeam,
-              commence_time: commence,
-              match_minute: Math.max(1, Number(String(matchInfo?.match_clock || '').replace(/[^0-9]/g, '')) || 1),
-              current_home_goals: 0,
-              current_away_goals: 0,
-              bookmaker: "Dafabet",
-              outcome_name: outcomeName,
-              point: lineNum,
-              odds: oddsVal,
-              fetched_at: fetchedAt,
-            } as LiveRawTick);
-          } else if (isOuMkt || isPrimaryH2h) {
-            marketPrematchTicks.push({
-              match_id: canonId,
-              sport: sportVal,
-              home_team: homeTeam,
-              away_team: awayTeam,
-              commence_time: commence,
-              bookmaker: "Dafabet",
-              outcome_name: outcomeName,
-              point: lineNum,
-              odds: oddsVal,
-              fetched_at: fetchedAt,
-            });
-          }
-        }
+      const rawMarkets = Array.isArray((marketRowsRes as any)?.data) ? (marketRowsRes as any).data : [];
+      const marketsByMatchId = new Map<string, any[]>();
+      for (const mk of rawMarkets) {
+        if (!mk?.canonical_match_id) continue;
+        const arr = marketsByMatchId.get(String(mk.canonical_match_id)) ?? [];
+        arr.push(mk);
+        marketsByMatchId.set(String(mk.canonical_match_id), arr);
       }
 
-      const mergedPrematch = [
-        ...(filterOverUnder((tickRows as any[]) ?? []) as RawTick[]),
-        ...marketPrematchTicks.slice(0, 400),
-      ];
-      const mergedLive = [
-        ...(filterOverUnder((liveTickRows as any[]) ?? []) as LiveRawTick[]),
-        ...marketLiveTicks.slice(0, 900),
-      ];
+      const resolveMatch = (rawMatchId: unknown, homeTeam?: unknown, awayTeam?: unknown) => {
+        const idStr = String(rawMatchId || "");
+        if (idStr && matchByKey.has(idStr)) return matchByKey.get(idStr);
+        const h = normSlug(homeTeam);
+        const a = normSlug(awayTeam);
+        if (h && a) {
+          if (matchByKey.has(`pair:${h}__${a}`)) return matchByKey.get(`pair:${h}__${a}`);
+          if (matchByKey.has(`pair:${[h, a].sort().join("__")}`)) return matchByKey.get(`pair:${[h, a].sort().join("__")}`);
+        }
+        return null;
+      };
 
-      setTicks(mergedPrematch);
-      setResults((((resultRows as any)?.data ?? resultRows) as RawResult[]) ?? []);
-      setGradedOutcomes(
-        filterOverUnder((((gradedRows as any)?.data ?? gradedRows) as any[]) ?? []) as RawGradedOutcome[]
-      );
-      setLiveTicks(mergedLive);
-      setMarketInsightsByMatch(nextInsightsMap);
-      setLivePredictions((livePredRows as LivePredictionRow[]) ?? []);
-      setNowMs(Date.now());
-      await fetchLiveScores();
+      const built: RawTick[] = [];
+      for (const r of tickRows) {
+        const m = resolveMatch(r.match_id, r.home_team, r.away_team);
+        if (!m) continue;
+        const mMarkets = marketsByMatchId.get(String(m.id)) ?? [];
+        const matchedMarket = mMarkets.find(
+          (mk) =>
+            String(mk.outcome_name || "").toUpperCase() === String(r.outcome_name || "").toUpperCase() &&
+            Number(mk.line ?? 0) === Number(r.point ?? 0)
+        );
+        built.push({
+          id: `${m.id}__${r.outcome_name}__${r.point ?? 0}`,
+          match_id: String(m.id),
+          canonical_match_id: String(m.id),
+          sport: String(m.sport || r.sport || "").toUpperCase(),
+          league: String(m.league || ""),
+          home_team: String(m.home_team || r.home_team || ""),
+          away_team: String(m.away_team || r.away_team || ""),
+          commence_time: String(m.commence_time || r.commence_time || ""),
+          status: String(m.status || "PREMATCH"),
+          bookmaker: String(r.bookmaker || "Dafabet"),
+          outcome_name: String(r.outcome_name || ""),
+          point: Number(r.point ?? 0),
+          odds: Number(r.odds ?? 0),
+          fetched_at: String(r.fetched_at || m.updated_at || ""),
+          market_type: matchedMarket?.market_type || "",
+          vig_pct: matchedMarket?.vig_pct ?? null,
+          fair_prob_a: matchedMarket?.fair_prob_a ?? null,
+          fair_prob_b: matchedMarket?.fair_prob_b ?? null,
+          opening_odds_a: matchedMarket?.opening_odds_a ?? null,
+          opening_odds_b: matchedMarket?.opening_odds_b ?? null,
+        } as RawTick);
+      }
+
+      const resultsArr: RawResult[] = (resultRows?.data ?? [])
+        .filter((res: any) => Boolean(res?.match_id))
+        .map((res: any) => ({
+          match_id: String(res.match_id),
+          home_goals: Number(res.home_goals ?? 0),
+          away_goals: Number(res.away_goals ?? 0),
+          total_goals: Number(res.total_goals ?? 0),
+        }));
+      React.startTransition(() => {
+        setTicks(built);
+        setResults(resultsArr);
+        setGradedOutcomes(Array.isArray(gradedRows?.data) ? gradedRows.data : []);
+        setLiveTicks(liveTickRows);
+        setLivePredictions(livePredRows);
+      });
+    } catch (e) {
+      console.error("fetchMarketData error:", e);
     } finally {
       fetchingMarketRef.current = false;
       setLoadingData(false);
@@ -1816,19 +1744,18 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   const refreshDebounceRef = useRef<number | null>(null);
   const lastMarketFetchAtRef = useRef<number>(0);
 
-  const scheduleMarketRefresh = (minGapMs = 1800) => {
+  const scheduleMarketRefresh = (minGapMs = 15000) => {
     if (refreshDebounceRef.current !== null) {
       window.clearTimeout(refreshDebounceRef.current);
     }
     const elapsed = Date.now() - lastMarketFetchAtRef.current;
-    const delay = Math.max(350, minGapMs - Math.max(0, elapsed));
+    const delay = Math.max(500, minGapMs - Math.max(0, elapsed));
     refreshDebounceRef.current = window.setTimeout(() => {
       refreshDebounceRef.current = null;
       lastMarketFetchAtRef.current = Date.now();
       void fetchMarketData();
     }, delay);
   };
-
   useEffect(() => {
     if (!userId || !autoSync) return;
     const sb = getSupabaseBrowserClient();
