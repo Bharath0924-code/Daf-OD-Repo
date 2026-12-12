@@ -1679,28 +1679,31 @@ function getAvailableMarketsForSport(sport: SportFilter) {
       const built: RawTick[] = [];
       for (const r of tickRows) {
         const m = resolveMatch(r.match_id, r.home_team, r.away_team);
-        if (!m) continue;
-        const mMarkets = marketsByMatchId.get(String(m.id)) ?? [];
+        const resolvedId = String(m?.id || r.match_id || `${r.home_team || ""}__${r.away_team || ""}`);
+        const resolvedSport = String(m?.sport || r.sport || "").toUpperCase();
+        const resolvedHome = String(m?.home_team || r.home_team || "");
+        const resolvedAway = String(m?.away_team || r.away_team || "");
+        const mMarkets = m?.id ? (marketsByMatchId.get(String(m.id)) ?? []) : [];
         const matchedMarket = mMarkets.find(
           (mk) =>
             String(mk.outcome_name || "").toUpperCase() === String(r.outcome_name || "").toUpperCase() &&
             Number(mk.line ?? 0) === Number(r.point ?? 0)
         );
         built.push({
-          id: `${m.id}__${r.outcome_name}__${r.point ?? 0}`,
-          match_id: String(m.id),
-          canonical_match_id: String(m.id),
-          sport: String(m.sport || r.sport || "").toUpperCase(),
-          league: String(m.league || ""),
-          home_team: String(m.home_team || r.home_team || ""),
-          away_team: String(m.away_team || r.away_team || ""),
-          commence_time: String(m.commence_time || r.commence_time || ""),
-          status: String(m.status || "PREMATCH"),
+          id: `${resolvedId}__${r.outcome_name}__${r.point ?? 0}`,
+          match_id: resolvedId,
+          canonical_match_id: String(m?.id || r.match_id || resolvedId),
+          sport: resolvedSport,
+          league: String(m?.league || r.league || ""),
+          home_team: resolvedHome,
+          away_team: resolvedAway,
+          commence_time: String(m?.commence_time || r.commence_time || ""),
+          status: String(m?.status || r.status || "PREMATCH"),
           bookmaker: String(r.bookmaker || "Dafabet"),
           outcome_name: String(r.outcome_name || ""),
           point: Number(r.point ?? 0),
           odds: Number(r.odds ?? 0),
-          fetched_at: String(r.fetched_at || m.updated_at || ""),
+          fetched_at: String(r.fetched_at || m?.updated_at || ""),
           market_type: matchedMarket?.market_type || "",
           vig_pct: matchedMarket?.vig_pct ?? null,
           fair_prob_a: matchedMarket?.fair_prob_a ?? null,
@@ -1709,6 +1712,21 @@ function getAvailableMarketsForSport(sport: SportFilter) {
           opening_odds_b: matchedMarket?.opening_odds_b ?? null,
         } as RawTick);
       }
+
+      const normalizedLiveTicks = liveTickRows.map((lt: any) => {
+        const m = resolveMatch(lt?.match_id, lt?.home_team, lt?.away_team);
+        return {
+          ...lt,
+          match_id: String(m?.id || lt?.match_id || ""),
+          sport: String(m?.sport || lt?.sport || "").toUpperCase(),
+          league: String(m?.league || lt?.league || ""),
+          home_team: String(m?.home_team || lt?.home_team || ""),
+          away_team: String(m?.away_team || lt?.away_team || ""),
+          commence_time: String(m?.commence_time || lt?.commence_time || ""),
+          point: Number(lt?.point ?? 0),
+          odds: Number(lt?.odds ?? 0),
+        };
+      });
 
       const resultsArr: RawResult[] = (resultRows?.data ?? [])
         .filter((res: any) => Boolean(res?.match_id))
@@ -1722,7 +1740,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         setTicks(built);
         setResults(resultsArr);
         setGradedOutcomes(Array.isArray(gradedRows?.data) ? gradedRows.data : []);
-        setLiveTicks(liveTickRows);
+        setLiveTicks(normalizedLiveTicks);
         setLivePredictions(livePredRows);
       });
     } catch (e) {

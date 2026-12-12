@@ -50,8 +50,8 @@ async function buildSnapshot() {
           .eq("bookmaker", "Dafabet")
           .order("fetched_at", { ascending: false })
           .range(from, to),
-      400,
-      400
+      500,
+      1500
     ),
     useSlow && slowCache
       ? Promise.resolve(slowCache.resultRows)
@@ -99,7 +99,7 @@ async function buildSnapshot() {
           .order("fetched_at", { ascending: false })
           .range(from, to),
       300,
-      300
+      600
     ),
     fetchPaged(
       (from, to) =>
