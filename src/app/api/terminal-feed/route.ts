@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const cached = responseCache.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
     return NextResponse.json(cached.body, {
-      headers: { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15", "X-Feed-Cache": "HIT" },
+      headers: { "Cache-Control": "public, s-maxage=20, stale-while-revalidate=40", "X-Feed-Cache": "HIT" },
     });
   }
 
@@ -51,15 +51,19 @@ export async function GET(req: NextRequest) {
       .limit(1500),
     serverSupabase
       .from("match_markets")
-      .select("*")
+      .select(
+        "id,canonical_match_id,dafabet_market_id,market_type,market_scope,line,status,side_a_label,side_a_odds,side_b_label,side_b_odds,extra_outcomes,winning_side,is_suspended,updated_at"
+      )
       .gte("updated_at", cutoffIso)
       .order("updated_at", { ascending: false })
-      .limit(2500),
+      .limit(2000),
     serverSupabase
       .from("live_predictions")
-      .select("*")
+      .select(
+        "match_id,point,outcome_name,edge_pct,updated_at"
+      )
       .order("updated_at", { ascending: false })
-      .limit(1500),
+      .limit(1000),
   ]);
 
   const rawMatches = (matchesRes.data as Array<Record<string, unknown>>) ?? [];
@@ -187,6 +191,6 @@ export async function GET(req: NextRequest) {
     if (oldest) responseCache.delete(oldest[0]);
   }
   return NextResponse.json(payload, {
-    headers: { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15", "X-Feed-Cache": "MISS" },
+    headers: { "Cache-Control": "public, s-maxage=20, stale-while-revalidate=40", "X-Feed-Cache": "MISS" },
   });
 }

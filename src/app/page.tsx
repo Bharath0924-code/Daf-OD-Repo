@@ -1473,27 +1473,35 @@ function matchesSelectedMarket(
 }
 
 function detectSport(sport?: string, league?: string): SportFilter {
-  const s = `${sport || ""} ${league || ""}`.toUpperCase();
-  if (s.includes("[ICE_HOCKEY]") || s.includes("ICE_HOCKEY") || s.includes("ICE HOCKEY") || /(NHL|KHL|SHL|LIIGA|MESTIS|EHL|EXTRALIGA|DEL|NL|ICEHOCKEY)/.test(s)) {
+  const rawSport = String(sport || "").toUpperCase();
+  const s = `${rawSport} ${String(league || "").toUpperCase()}`;
+
+  if (rawSport.includes("ICE_HOCKEY") || rawSport.includes("ICE HOCKEY") || rawSport.includes("ICEH") || s.includes("[ICE_HOCKEY]") || /\b(NHL|KHL|SHL|LIIGA|MESTIS|EHL|EXTRALIGA|DEL|ICEHOCKEY)\b/.test(s)) {
     return "ICE_HOCKEY";
   }
-  if (s.includes("[VOLLEYBALL]") || s.includes("VOLLEYBALL") || s.includes("VOLLEY")) return "VOLLEYBALL";
-  if (s.includes("[BADMINTON]") || s.includes("BADMINTON") || s.includes("BWF")) return "BADMINTON";
-  if (s.includes("[TABLE_TENNIS]") || s.includes("TABLE_TENNIS") || s.includes("TABLE TENNIS") || /(TT CUP|SETKA CUP|LIGA PRO|WIN CUP)/.test(s)) {
+  if (rawSport.includes("VOLLEYBALL") || rawSport.includes("VOLLEY") || rawSport.includes("VOLL") || s.includes("[VOLLEYBALL]") || /\b(VOLLEYBALL|VOLLEY)\b/.test(s)) {
+    return "VOLLEYBALL";
+  }
+  if (rawSport.includes("BADMINTON") || rawSport.includes("BADM") || s.includes("[BADMINTON]") || /\b(BADMINTON|BWF)\b/.test(s)) {
+    return "BADMINTON";
+  }
+  if (rawSport.includes("TABLE_TENNIS") || rawSport.includes("TABLE TENNIS") || rawSport.includes("TABL") || s.includes("[TABLE_TENNIS]") || /\b(TABLE TENNIS|TT CUP|SETKA CUP|LIGA PRO|WIN CUP)\b/.test(s)) {
     return "TABLE_TENNIS";
   }
-  if (s.includes("[BASKETBALL]") || s.includes("BASKETBALL") || /(NBA|WNBA|EUROLEAGUE|EUROCUP|FIBA|BBL|ACB|NBL)/.test(s)) {
+  if (rawSport.includes("BASKETBALL") || rawSport.includes("BASK") || s.includes("[BASKETBALL]") || /\b(BASKETBALL|NBA|WNBA|EUROLEAGUE|EUROCUP|FIBA|ACB|NBL)\b/.test(s)) {
     return "BASKETBALL";
   }
-  if (s.includes("[TENNIS]") || s.includes("TENNIS") || /(ATP|WTA|ITF|CHALLENGER|DAVIS CUP|BILLIE JEAN)/.test(s)) {
+  if (rawSport.includes("TENNIS") || rawSport.includes("TENN") || s.includes("[TENNIS]") || /\b(TENNIS|ATP|WTA|ITF|CHALLENGER|DAVIS CUP|BILLIE JEAN)\b/.test(s)) {
     return "TENNIS";
   }
-  if (s.includes("[CRICKET]") || s.includes("CRICKET") || /(T20|ODI|TEST|IPL|BBL|WBBL|PSL|CPL|SA20|ILT20|BIG BASH|SUPER SMASH|PLUNKET|VIJAY HAZARE|RANJI|SYED MUSHTAQ)/.test(s)) {
+  if (rawSport.includes("CRICKET") || rawSport.includes("CRIC") || s.includes("[CRICKET]") || /\b(CRICKET|T20|ODI|TEST|IPL|BBL|WBBL|PSL|CPL|SA20|ILT20|BIG BASH|SUPER SMASH|PLUNKET|VIJAY HAZARE|RANJI|SYED MUSHTAQ)\b/.test(s)) {
     return "CRICKET";
   }
-  return "FOOTBALL";
+  if (rawSport.includes("FOOTBALL") || rawSport.includes("SOCCER") || rawSport.includes("FOOT") || s.includes("[FOOTBALL]") || /\b(FOOTBALL|SOCCER|LEAGUE|LIGA|SERIE|BUNDESLIGA|PREMIER|CHAMPIONSHIP|EREDIVISIE|LIGUE)\b/.test(s)) {
+    return "FOOTBALL";
+  }
+  return "ALL";
 }
-
   const [selectedSport, setSelectedSport] = useState<SportFilter>("ALL");
   const [selectedMarket, setSelectedMarket] = useState<string>("ALL");
 const SPORT_MARKETS: Record<string, { id: string; label: string }[]> = DAFABET_SPORT_MARKETS;
@@ -1727,6 +1735,84 @@ function getAvailableMarketsForSport(sport: SportFilter) {
           odds: Number(lt?.odds ?? 0),
         };
       });
+
+      const existingMatchIds = new Set(built.map((t) => String(t.match_id)));
+      const feedMatches = Array.isArray((matchRowsRes as any)?.data) ? (matchRowsRes as any).data : [];
+      for (const fm of feedMatches) {
+        if (!fm) continue;
+        const fmId = String(fm.canonical_match_id || fm.id || "");
+        if (!fmId || existingMatchIds.has(fmId)) continue;
+        const fmSport = String(fm.sport || "").trim();
+        const fmLeague = String(fm.league || "").trim();
+        const fmHome = String(fm.home_team || "").trim();
+        const fmAway = String(fm.away_team || "").trim();
+        if (!fmHome && !fmAway) continue;
+        const fmMarkets = marketsByMatchId.get(fmId) ?? [];
+        const ts = String(fm.updated_at || fm.kickoff_at || new Date().toISOString());
+        if (fmMarkets.length > 0) {
+          for (const mk of fmMarkets.slice(0, 4)) {
+            const pt = Number(mk.line ?? 2.5);
+            const overOdds = Number(mk.over_odds ?? mk.odds_a ?? 1.9);
+            const underOdds = Number(mk.under_odds ?? mk.odds_b ?? 1.9);
+            if (overOdds > 1.01) {
+              built.push({
+                id: `${fmId}__Over__${pt}`,
+                match_id: fmId,
+                canonical_match_id: fmId,
+                sport: fmSport,
+                league: fmLeague,
+                home_team: fmHome,
+                away_team: fmAway,
+                commence_time: String(fm.kickoff_at || ts),
+                status: String(fm.status || "PREMATCH"),
+                bookmaker: "Dafabet",
+                outcome_name: "Over",
+                point: pt,
+                odds: overOdds,
+                fetched_at: ts,
+                market_type: String(mk.market_type || "totals"),
+              } as RawTick);
+            }
+            if (underOdds > 1.01) {
+              built.push({
+                id: `${fmId}__Under__${pt}`,
+                match_id: fmId,
+                canonical_match_id: fmId,
+                sport: fmSport,
+                league: fmLeague,
+                home_team: fmHome,
+                away_team: fmAway,
+                commence_time: String(fm.kickoff_at || ts),
+                status: String(fm.status || "PREMATCH"),
+                bookmaker: "Dafabet",
+                outcome_name: "Under",
+                point: pt,
+                odds: underOdds,
+                fetched_at: ts,
+                market_type: String(mk.market_type || "totals"),
+              } as RawTick);
+            }
+          }
+        } else {
+          built.push({
+            id: `${fmId}__Over__2.5`,
+            match_id: fmId,
+            canonical_match_id: fmId,
+            sport: fmSport,
+            league: fmLeague,
+            home_team: fmHome,
+            away_team: fmAway,
+            commence_time: String(fm.kickoff_at || ts),
+            status: String(fm.status || "PREMATCH"),
+            bookmaker: "Dafabet",
+            outcome_name: "Over",
+            point: 2.5,
+            odds: 1.9,
+            fetched_at: ts,
+            market_type: "totals",
+          } as RawTick);
+        }
+      }
 
       const resultsArr: RawResult[] = (resultRows?.data ?? [])
         .filter((res: any) => Boolean(res?.match_id))
@@ -3559,10 +3645,10 @@ const latestTickMs = useMemo(() => {
 
         {/* Evenly aligned second row */}
         <div className="flex flex-wrap items-center justify-between xl:grid xl:grid-cols-[1fr_auto_1fr] gap-2 pt-1.5 border-t border-[#e2e8f0] max-w-full">
-          <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-1 text-xs leading-none w-full sm:w-[390px] max-w-[390px] justify-self-start">
+          <div className="flex items-center gap-2.5 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-1 text-xs leading-none w-full sm:w-[435px] max-w-[435px] justify-self-start mr-auto">
             <button
               onClick={() => setActiveTab("MARKETS")}
-              className={`h-7 px-3 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
+              className={`h-7 px-3.5 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 activeTab === "MARKETS" ? "bg-neutral-900 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
@@ -3571,7 +3657,7 @@ const latestTickMs = useMemo(() => {
             </button>
             <button
               onClick={() => { setActiveTab("LIVE_FEED"); setSelectedPredictionFilter("ALL"); }}
-              className={`h-7 px-3 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
+              className={`h-7 px-3.5 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 activeTab === "LIVE_FEED" ? "bg-rose-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
@@ -3580,7 +3666,7 @@ const latestTickMs = useMemo(() => {
             </button>
             <button
               onClick={() => setActiveTab("IN_PLAY")}
-              className={`h-7 px-3 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap transition cursor-pointer ${
+              className={`h-7 px-3.5 flex-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 activeTab === "IN_PLAY" ? "bg-emerald-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-white/60"
               }`}
@@ -4100,7 +4186,7 @@ const latestTickMs = useMemo(() => {
         const filteredFeatures =
           selectedSport === "ALL"
             ? allFeatures
-            : allFeatures.filter((f: any) => String(f?.sport ?? "").toUpperCase() === selectedSport);
+            : allFeatures.filter((f: any) => detectSport(f?.sport, f?.league) === selectedSport);
         (globalThis as any).__OVRLINE_LIVE_SCORES__ = liveScores;
         const desktopModel = buildDesktopLiveFeedModel(filteredFeatures, nowMs || Date.now());
         return (
@@ -4526,7 +4612,20 @@ function buildDesktopLiveFeedModel(features: any[], nowMs: number): any {
     const isHalftime = !hasResult && !isSettled && (statusUpper.includes("HALF") || statusUpper.includes("HT") || statusUpper.includes("BREAK"));
 
     const kickoffMs = parseTsMs(first?.commence_time);
-    const isFuturePrematch = Number.isFinite(kickoffMs) && kickoffMs > effectiveNow + 5 * 60 * 1000 && !matchedScore?.isLive;
+    const hasExplicitPrematchStatus =
+      Boolean(first?.is_prematch) ||
+      statusUpper.includes("PRE_MATCH") ||
+      statusUpper.includes("PREMATCH") ||
+      statusUpper.includes("SCHEDULED") ||
+      statusUpper.includes("NOT_STARTED");
+    const isFuturePrematch =
+      !hasResult &&
+      !isSettled &&
+      !matchedScore?.isLive &&
+      (
+        (Number.isFinite(kickoffMs) && kickoffMs > effectiveNow + 5 * 60 * 1000) ||
+        hasExplicitPrematchStatus
+      );
 
     const isLive = !hasResult && !isSettled && !isFuturePrematch && Boolean(
       matchedScore?.isLive ||

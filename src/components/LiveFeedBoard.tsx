@@ -5,7 +5,6 @@ import type { LiveFeedModel, LiveGame, LiveGameMarket, LiveLane } from "@/lib/li
 const LANES: { key: LiveLane; label: string }[] = [
   { key: "PRE_MATCH", label: "Pre-Match" },
   { key: "LIVE", label: "Live now" },
-  { key: "HALFTIME", label: "Half-time" },
   { key: "AWAITING", label: "Awaiting result" },
   { key: "SETTLED", label: "Settled" },
   { key: "GRADED", label: "Graded" },
@@ -31,7 +30,6 @@ const SPORT_STRIP_META: Record<string, { icon: string; badge: string }> = {
   DARTS: { icon: "🎯", badge: "border-rose-200 hover:border-rose-300" },
   WATER_POLO: { icon: "🤽", badge: "border-sky-200 hover:border-sky-300" },
 };
-
 function getSportMeta(sportKey: string) {
   const k = String(sportKey || "").toUpperCase().replace(/\s+/g, "_");
   return SPORT_STRIP_META[k] ?? { icon: "🌐", badge: "border-slate-200 hover:border-slate-300" };
@@ -144,10 +142,10 @@ function Ladder({ game }: { game: LiveGame }) {
           <span>SIMILAR PAST STATES</span>
           <span>EDGE</span>
         </div>
-        {game.markets.map((m) => {
+        {game.markets.map((m, idx) => {
           const p = m.pattern;
           return (
-            <div key={m.key} className="grid grid-cols-[1.2fr_.7fr_1.4fr_1.6fr_.9fr] gap-1.5 py-1 border-t border-[#e5e9ef] text-[11px] items-center font-mono">
+            <div key={`${game.id}-${m.key || m.label || "mkt"}-${idx}`} className="grid grid-cols-[1.2fr_.7fr_1.4fr_1.6fr_.9fr] gap-1.5 py-1 border-t border-[#e5e9ef] text-[11px] items-center font-mono">
               <b className="font-sans">{m.label}</b>
               <span className="font-bold">{m.odds.toFixed(2)}</span>
               <MoveText m={m} />
@@ -226,13 +224,13 @@ function SportSymbol({ sport }: { sport: string }) {
   const s = String(sport || "").toUpperCase();
   const icon =
     s.includes("FOOTBALL") || s.includes("SOCCER") ? "\u26bd" :
-    s.includes("CRICKET") ? "\U0001f3cf" :
-    s.includes("TENNIS") ? "\U0001f3be" :
-    s.includes("BASKETBALL") ? "\U0001f3c0" :
-    s.includes("VOLLEYBALL") ? "\U0001f3d0" :
-    s.includes("BADMINTON") ? "\U0001f3f8" :
-    s.includes("TABLE") ? "\U0001f3d3" :
-    s.includes("HOCKEY") ? "\U0001f3d2" : "\U0001f310";
+    s.includes("CRICKET") ? "\🏏" :
+    s.includes("TENNIS") ? "\🎾" :
+    s.includes("BASKETBALL") ? "\🏀" :
+    s.includes("VOLLEYBALL") ? "\🏐" :
+    s.includes("BADMINTON") ? "\🏸" :
+    s.includes("TABLE") ? "\🏓" :
+    s.includes("HOCKEY") ? "\🏒" : "\U0001f310";
   return <span className="text-sm leading-none inline-block align-middle" aria-hidden="true">{icon}</span>;
 }
 
@@ -350,7 +348,7 @@ function GameRow({ game, insight, open, onToggle }: { game: LiveGame; insight?: 
           </div>
         )}
         {game.lane === "AWAITING" && (
-          <span className="text-[10px] font-mono text-amber-900 whitespace-nowrap shrink-0">last odds {ageText(game.lastOddsAgeSec)} ago · waiting for the final result</span>
+          <span className="ml-auto pl-3 inline-flex items-center gap-2 text-[10px] font-mono text-amber-900 whitespace-nowrap shrink-0 tabular-nums"><span className="w-32 text-left shrink-0">last odds {ageText(game.lastOddsAgeSec)} ago</span><span className="w-44 text-left shrink-0">&middot; waiting for the final result</span></span>
         )}
         {(game.lane === "SETTLED" || game.lane === "GRADED") && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${game.learned ? "bg-sky-100 text-sky-900" : "bg-neutral-100 text-neutral-700"}`}>
@@ -397,6 +395,8 @@ export function LiveFeedBoard({
   const [sport, setSport] = useState<string>("ALL");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [expandAll, setExpandAll] = useState<boolean>(false);
+  const [showAllGames, setShowAllGames] = useState<boolean>(true);
   const [windowFilter, setWindowFilter] = useState<"ALL" | "30M" | "1H" | "2H" | "3H" | "6H" | "12H">("ALL");
   const [refreshSec, setRefreshSec] = useState<number>(60);
   React.useEffect(() => {
@@ -416,11 +416,23 @@ export function LiveFeedBoard({
   };
 
   const sportCounts = useMemo(() => {
+    const baseSports = [
+      "CRICKET",
+      "FOOTBALL",
+      "TENNIS",
+      "BASKETBALL",
+      "VOLLEYBALL",
+      "BADMINTON",
+      "TABLE_TENNIS",
+      "ICE_HOCKEY",
+    ];
     const c: Record<string, number> = {};
+    for (const sp of baseSports) c[sp] = 0;
     for (const g of model.games) {
       if (g.lane !== lane) continue;
       if (isHiddenSport(g.sport, `${g.league ?? ""} ${g.home ?? ""} ${g.away ?? ""}`)) continue;
-      c[g.sport] = (c[g.sport] ?? 0) + 1;
+      const key = String(g.sport || "").toUpperCase().replace(/\s+/g, "_");
+      c[key] = (c[key] ?? 0) + 1;
     }
     return Object.fromEntries(Object.entries(c).sort((a, b) => b[1] - a[1]));
   }, [model.games, lane]);
@@ -499,7 +511,7 @@ export function LiveFeedBoard({
 
   const fresh = freshness(model.oddsAgeSec);
   const funnel = [
-    { label: "Live", n: model.counts.LIVE + model.counts.HALFTIME, bar: "bg-rose-700" },
+    { label: "Live", n: model.counts.LIVE, bar: "bg-rose-700" },
     { label: "Awaiting result", n: model.counts.AWAITING, bar: "bg-amber-500" },
     { label: "Settled", n: model.counts.SETTLED, bar: "bg-emerald-600" },
     { label: "Learned", n: model.games.filter((g) => g.learned).length, bar: "bg-sky-700" },
@@ -516,10 +528,10 @@ export function LiveFeedBoard({
               <b className="text-sm font-extrabold tracking-wide">LIVE FEED</b>
               <span
                 title={loading || refreshSec > 0 ? "Fetching live telemetry" : "Live feed ready"}
-                className={`inline-block w-2 h-2 rounded-full bg-emerald-500 ${loading || (model.counts.LIVE + model.counts.HALFTIME) > 0 ? "animate-ping" : "animate-pulse"}`}
+                className={`inline-block w-2 h-2 rounded-full bg-emerald-500 ${loading || (model.counts.LIVE) > 0 ? "animate-ping" : "animate-pulse"}`}
               />
             </span>
-            <span className="text-xs font-mono font-semibold text-emerald-700">{model.counts.LIVE + model.counts.HALFTIME} live</span>
+            <span className="text-xs font-mono font-semibold text-emerald-700">{model.counts.LIVE} live</span>
           </div>
                               <div className="space-y-1.5">
             <button
@@ -608,7 +620,7 @@ export function LiveFeedBoard({
               key={l.key}
               type="button"
               aria-pressed={lane === l.key}
-              onClick={() => { setLane(l.key); setSport("ALL"); setOpenId(null); }}
+              onClick={() => { setLane(l.key); setSport("ALL"); setOpenId(null); setExpandAll(false); }}
               className={`h-5 px-1.5 rounded text-[10px] font-bold inline-flex items-center gap-1 transition cursor-pointer shrink-0 ${getLaneTabSurface(l.key, lane === l.key)}`}
             >
               {l.key === "LIVE" && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
@@ -638,6 +650,46 @@ export function LiveFeedBoard({
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (showAllGames) {
+                  setShowAllGames(false);
+                } else {
+                  setSport("ALL");
+                  setWindowFilter("ALL");
+                  setQuery("");
+                  setShowAllGames(true);
+                }
+              }}
+              aria-pressed={showAllGames}
+              className={`h-6 px-2.5 rounded-md text-[11px] font-bold transition cursor-pointer border ${
+                showAllGames
+                  ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                  : "bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200/80 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-800"
+              }`}
+              title="Show or hide all games across all sports"
+            >
+              {showAllGames ? `Hide All (${shown.length})` : `Show All (${shown.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !expandAll;
+                setExpandAll(next);
+                if (!next) setOpenId(null);
+              }}
+              className={`h-6 px-2.5 rounded-md text-[11px] font-bold transition cursor-pointer border ${
+                expandAll
+                  ? "bg-indigo-700 text-white border-indigo-800 shadow-2xs"
+                  : "bg-slate-200/80 text-slate-800 border-slate-300 hover:bg-slate-300/70 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
+              }`}
+              title="Expand or collapse market ladders for all visible games"
+            >
+              {expandAll ? "Collapse All" : "Expand All"}
+            </button>
+          </div>
           <div className="flex flex-wrap items-center gap-1">
             <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-mono font-extrabold uppercase tracking-wider mr-0.5 ${getLaneLabelBadge(lane)}`}>AUTO:</span>
             {[0, 15, 30, 60].map((s) => (
@@ -654,8 +706,8 @@ export function LiveFeedBoard({
         </div>
         {loading && model.games.length === 0 ? (
           <div className="p-6 space-y-2">{[1, 2, 3].map((n) => <div key={n} className="h-14 rounded-xl bg-neutral-100 animate-pulse" />)}</div>
-        ) : shown.length > 0 ? (
-          shown.map((g) => <GameRow key={`${g.lane}-${g.id}`} game={g} open={openId === g.id} onToggle={() => setOpenId(openId === g.id ? null : g.id)} />)
+        ) : !showAllGames ? (<div className="p-6 text-center text-xs font-mono text-neutral-600 border-t border-[#e5e9ef]">All games hidden ({shown.length} available). Click <b>Show All ({shown.length})</b> above to display.</div>) : shown.length > 0 ? (
+          shown.map((g) => <GameRow key={`${g.lane}-${g.id}`} game={g} open={expandAll || openId === g.id} onToggle={() => { if (expandAll) { setExpandAll(false); setOpenId(null); } else { setOpenId(openId === g.id ? null : g.id); } }} />)
         ) : (
           <div className="p-8 text-center text-sm text-neutral-700 border-t border-[#e5e9ef]">
             {lane === "LIVE"
