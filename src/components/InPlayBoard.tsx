@@ -869,7 +869,7 @@ export function InPlayBoard({
   }, [model.games, inPlayGames]);
 
   const sportItems = useMemo(() => {
-    const fresh = all.filter((p) => p.ageSec === null || p.ageSec <= 10800);
+    const fresh = all.filter((p) => p.ageSec !== null && p.ageSec <= 900);
     if (sport === "ALL") return fresh;
     return fresh.filter((p) => normalizeBoardSport(p.sport) === sport);
   }, [all, sport]);
@@ -877,7 +877,7 @@ export function InPlayBoard({
   const liveOnlyItems = useMemo(() => {
     return all.filter(
       (p) =>
-        (p.ageSec === null || p.ageSec <= 10800) &&
+        (p.ageSec !== null && p.ageSec <= 900) &&
         (p.signal !== "STALE" || Boolean(p.clock && p.clock.toUpperCase() !== "FT"))
     );
   }, [all]);

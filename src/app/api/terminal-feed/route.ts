@@ -12,6 +12,9 @@ import {
 
 const DISALLOWED_MARKETS = new Set(["CR_WDW_MATCH", "IH_WDW_REGULAR"]);
 
+const CACHE_TTL_MS = 8000;
+const responseCache = new Map<string, { at: number; body: unknown }>();
+
 export async function GET(req: NextRequest) {
   await connection();
   if (!serverSupabase) {
@@ -26,6 +29,14 @@ export async function GET(req: NextRequest) {
   const sportParam = (searchParams.get("sport") || "ALL").toUpperCase();
   const matchId = searchParams.get("matchId") || "";
   const since = searchParams.get("since") || "";
+
+  const cacheKey = `${view}|${sportParam}|${matchId}|${since}`;
+  const cached = responseCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+    return NextResponse.json(cached.body, {
+      headers: { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15", "X-Feed-Cache": "HIT" },
+    });
+  }
 
   const cutoffIso = since || new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
 
@@ -129,8 +140,18 @@ export async function GET(req: NextRequest) {
   const stale =
     !latestIngestAt || Date.now() - Date.parse(String(latestIngestAt)) > 3 * 60 * 1000;
 
-  return NextResponse.json(
-    {
+  const LIVE_STATUSES = new Set(["LIVE", "HT", "IN_PLAY"]);
+  const liveMatches =
+    view === "live" || view === "inplay"
+      ? filteredMatches.filter((m) => LIVE_STATUSES.has(String(m.status ?? "").toUpperCase()) && !m.is_completed)
+      : filteredMatches;
+  const liveIds = new Set(liveMatches.map((m) => String(m.canonical_match_id || m.id || "")));
+  const liveMarkets =
+    view === "live" || view === "inplay"
+      ? filteredMarkets.filter((mk) => liveIds.has(String(mk.canonical_match_id || "")))
+      : filteredMarkets;
+
+  const payload = {
       ok: true,
       view,
       sport: sportParam,
@@ -156,14 +177,16 @@ export async function GET(req: NextRequest) {
         },
         stages: stageHealth,
       },
-      matches: view === "inplay" && !matchId && sportParam === "ALL" ? [] : filteredMatches,
-      markets: filteredMarkets,
+      matches: view === "inplay" && !matchId && sportParam === "ALL" ? [] : liveMatches,
+      markets: liveMarkets,
       predictions: rawPreds,
-    },
-    {
-      headers: {
-        "Cache-Control": "public, s-maxage=2, stale-while-revalidate=5",
-      },
-    }
-  );
+  };
+  responseCache.set(cacheKey, { at: Date.now(), body: payload });
+  if (responseCache.size > 50) {
+    const oldest = [...responseCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) responseCache.delete(oldest[0]);
+  }
+  return NextResponse.json(payload, {
+    headers: { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15", "X-Feed-Cache": "MISS" },
+  });
 }

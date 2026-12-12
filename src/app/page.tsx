@@ -1596,19 +1596,30 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   }
 
   const fetchingMarketRef = useRef(false);
+  const slowTablesCacheRef = useRef<{
+    at: number;
+    resultRows: any;
+    gradedRows: any;
+  } | null>(null);
 
   async function fetchMarketData() {
     if (!supabase) return;
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     if (fetchingMarketRef.current) return;
     fetchingMarketRef.current = true;
     setLoadingData(true);
     try {
+      const feedSport = String(selectedSport !== "ALL" ? selectedSport : inPlaySport || "ALL").toUpperCase();
       const terminalFeedPromise: Promise<{ matches?: any[]; markets?: any[] }> = fetch(
-        "/api/terminal-feed?view=all&sport=ALL",
-        { cache: "no-store" }
+        `/api/terminal-feed?view=all&sport=${encodeURIComponent(feedSport)}`
       )
         .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
         .catch(() => ({ matches: [], markets: [] }));
+
+      const SLOW_CACHE_TTL_MS = 180_000;
+      const nowMs = Date.now();
+      const useSlowCache =
+        slowTablesCacheRef.current && nowMs - slowTablesCacheRef.current.at < SLOW_CACHE_TTL_MS;
 
       const [
         tickRows,
@@ -1629,25 +1640,29 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               .eq("bookmaker", "Dafabet")
               .order("fetched_at", { ascending: false })
               .range(from, to),
-          { pageSize: 800, maxRows: 800 }
+          { pageSize: 400, maxRows: 400 }
         ),
-        supabase
-          .from("prematch_results")
-          .select("match_id,home_goals,away_goals,total_goals")
-          .limit(1000),
-        (async () => {
-          const extended = await supabase
-            .from("graded_line_outcomes")
-            .select(
-              "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds,open_odds,closing_odds"
-            )
-            .limit(1500);
-          if (!extended.error) return extended;
-          return await supabase
-            .from("graded_line_outcomes")
-            .select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds")
-            .limit(1500);
-        })(),
+        useSlowCache
+          ? Promise.resolve(slowTablesCacheRef.current!.resultRows)
+          : supabase
+              .from("prematch_results")
+              .select("match_id,home_goals,away_goals,total_goals")
+              .limit(1000),
+        useSlowCache
+          ? Promise.resolve(slowTablesCacheRef.current!.gradedRows)
+          : (async () => {
+              const extended = await supabase
+                .from("graded_line_outcomes")
+                .select(
+                  "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds,open_odds,closing_odds"
+                )
+                .limit(1500);
+              if (!extended.error) return extended;
+              return await supabase
+                .from("graded_line_outcomes")
+                .select("match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds")
+                .limit(1500);
+            })(),
         fetchAllRows<any>(
           (from, to) =>
             supabase
@@ -1657,7 +1672,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               )
               .order("fetched_at", { ascending: false })
               .range(from, to),
-          { pageSize: 800, maxRows: 800 }
+          { pageSize: 300, maxRows: 300 }
         ),
         fetchAllRows<any>(
           (from, to) =>
@@ -1668,11 +1683,19 @@ function getAvailableMarketsForSport(sport: SportFilter) {
               )
               .order("updated_at", { ascending: false })
               .range(from, to),
-          { pageSize: 1000, maxRows: 2000 }
+          { pageSize: 500, maxRows: 500 }
         ),
         terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.matches) ? d.matches : [] })),
         terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] })),
       ]);
+
+      if (!useSlowCache) {
+        slowTablesCacheRef.current = {
+          at: Date.now(),
+          resultRows,
+          gradedRows,
+        };
+      }
 
       const normSlug = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
       const matchByKey = new Map<string, any>();
@@ -1709,7 +1732,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
                 home_team: toTitle(parts[1]),
                 away_team: toTitle(parts[2]),
                 kickoff_at: parts[3] ? `${parts[3]}T00:00:00Z` : String(mkt?.updated_at || new Date().toISOString()),
-                status: String(mkt?.status || "OPEN").toUpperCase() === "OPEN" ? "LIVE" : String(mkt?.status || "NS"),
+                status: ["LIVE", "IN_PLAY", "HT"].includes(String(mkt?.status || "").toUpperCase()) ? String(mkt?.status).toUpperCase() : "NS",
               };
             }
           }
@@ -1872,14 +1895,14 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         "postgres_changes",
         { event: "*", schema: "public", table: "live_totals_ticks" },
         () => {
-          scheduleMarketRefresh(2000);
+          scheduleMarketRefresh(15000);
         }
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "live_predictions" },
         () => {
-          scheduleMarketRefresh(2000);
+          scheduleMarketRefresh(15000);
         }
       )
       .subscribe();
