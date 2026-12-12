@@ -1607,7 +1607,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
       const emptyRes = { data: [], error: null };
 
       const terminalFeedPromise: Promise<{ matches?: any[]; markets?: any[] }> = fetch(
-        `/api/terminal-feed?view=all&sport=${encodeURIComponent(feedSport)}`
+        `/api/terminal-feed?view=all&sport=ALL`
       )
         .then((r) => (r.ok ? r.json() : { matches: [], markets: [] }))
         .catch(() => ({ matches: [], markets: [] }));
@@ -4076,7 +4076,7 @@ const latestTickMs = useMemo(() => {
             <InPlayBoard
               model={emptyLiveModel}
               inPlayGames={scopedInPlayGames}
-              selectedSport={inPlaySport}
+              selectedSport={inPlaySport === ("NONE" as any) ? "ALL" : inPlaySport}
               selectedMarket={selectedMarket}
               configuredMarkets={getAvailableMarketsForSport(inPlaySport as SportFilter)}
               scoresLoaded={liveScores.length}

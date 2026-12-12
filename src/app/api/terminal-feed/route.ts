@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const cutoffIso = since || new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
+  const cutoffIso = since || new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
   const [matchesRes, marketsRes, predsRes] = await Promise.all([
     serverSupabase
