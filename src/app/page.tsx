@@ -1627,11 +1627,19 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         terminalFeedPromise.then((d) => ({ data: Array.isArray(d?.markets) ? d.markets : [] })),
       ]);
 
-      const tickRows = snap.tickRows ?? emptyRes;
-      const resultRows = snap.resultRows ?? emptyRes;
-      const gradedRows = snap.gradedRows ?? emptyRes;
-      const liveTickRows = snap.liveTickRows ?? emptyRes;
-      const livePredRows = snap.livePredRows ?? emptyRes;
+      const unwrapArr = (v: any) => (Array.isArray(v) ? v : Array.isArray(v?.data) ? v.data : []);
+      const unwrapRes = (v: any) =>
+        Array.isArray(v)
+          ? { data: v, error: null }
+          : v && typeof v === "object" && "data" in v
+            ? { ...v, data: Array.isArray(v.data) ? v.data : [] }
+            : emptyRes;
+
+      const tickRows = unwrapArr(snap.tickRows);
+      const resultRows = unwrapRes(snap.resultRows);
+      const gradedRows = unwrapRes(snap.gradedRows);
+      const liveTickRows = unwrapArr(snap.liveTickRows);
+      const livePredRows = unwrapArr(snap.livePredRows);
 
       const normSlug = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
       const matchByKey = new Map<string, any>();
